@@ -45,7 +45,6 @@ export interface ConnectorTestParams extends ConnectorParams {
 }
 
 export default class ConnectorTest extends Connector {
-
     declare params: ConnectorTestParams;
     declare timer?: NodeJS.Timeout;
 
@@ -85,8 +84,9 @@ export default class ConnectorTest extends Connector {
                         const nextHop = announcement["next_hop"];
 
                         if (ipUtils.isValidIP(nextHop)) {
-                            const prefixes = (announcement["prefixes"] || [])
-                                .filter(prefix => ipUtils.isValidPrefix(prefix));
+                            const prefixes = (announcement["prefixes"] || []).filter(prefix =>
+                                ipUtils.isValidPrefix(prefix)
+                            );
 
                             for (let prefix of prefixes) {
                                 components.push({
@@ -166,16 +166,19 @@ export default class ConnectorTest extends Connector {
         this._message(updates[1]);
         this._message(updates[2]);
 
-        setTimeout(() => {
-            this._message(updates[3]);
-        }, this.config.fadeOffSeconds! * ((fade) ? 0.5 : 1.5) * 1000); // depending on "fade" it goes in our out of the fading period
+        setTimeout(
+            () => {
+                this._message(updates[3]);
+            },
+            this.config.fadeOffSeconds! * (fade ? 0.5 : 1.5) * 1000
+        ); // depending on "fade" it goes in our out of the fading period
     };
 
     // Called with the type of test, or with the input by the connector factory
-    override subscribe = (params: Input | { type?: string }): Promise<void> | void => {
-        const type = (params as { type?: string }).type || this.params.testType;
+    override subscribe = (params: Input | {type?: string}): Promise<void> | void => {
+        const type = (params as {type?: string}).type || this.params.testType;
 
-        let updates: { data: RisUpdate, type: string }[];
+        let updates: {data: RisUpdate; type: string}[];
 
         switch (type) {
             case "fade-off":
@@ -188,10 +191,13 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{ // RPKI valid announcement, no alert should be triggered (issue #358)
-                                prefixes: ["193.0.0.0/21"],
-                                next_hop: "1.2.3.4"
-                            }],
+                            announcements: [
+                                {
+                                    // RPKI valid announcement, no alert should be triggered (issue #358)
+                                    prefixes: ["193.0.0.0/21"],
+                                    next_hop: "1.2.3.4"
+                                }
+                            ],
                             peer: "1.2.3.5",
                             path: [1, 2, 3, 3333]
                         },
@@ -199,10 +205,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 4321]
                         },
@@ -210,10 +218,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["165.254.255.0/25"],
-                                next_hop: "124.0.0.2"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["165.254.255.0/25"],
+                                    next_hop: "124.0.0.2"
+                                }
+                            ],
                             peer: "124.0.0.2",
                             path: [1, 2, 3, [4, 15562]]
                         },
@@ -221,10 +231,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884:ffff::/48"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884:ffff::/48"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 208585]
                         },
@@ -232,10 +244,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884::/32"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884::/32"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, [204092, 45]]
                         },
@@ -243,10 +257,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884::/32"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884::/32"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, [15563]]
                         },
@@ -254,10 +270,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884::/32"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884::/32"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 204092]
                         },
@@ -270,10 +288,12 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["165.254.255.0/25"],
-                                next_hop: "124.0.0.2"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["165.254.255.0/25"],
+                                    next_hop: "124.0.0.2"
+                                }
+                            ],
                             peer: "124.0.0.2",
                             path: [1, 2, 3, 15562]
                         },
@@ -281,10 +301,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884::/32"],
-                                next_hop: "124.0.0.2"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884::/32"],
+                                    next_hop: "124.0.0.2"
+                                }
+                            ],
                             peer: "124.0.0.2",
                             path: [1, 2, 3, [45]]
                         },
@@ -292,10 +314,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a00:5884:ffff::/48"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a00:5884:ffff::/48"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 204092]
                         },
@@ -303,10 +327,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a0e:f40::/32"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a0e:f40::/32"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 204092]
                         },
@@ -314,10 +340,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a0e:240::/32"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a0e:240::/32"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 1345]
                         },
@@ -325,10 +353,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 1234]
                         },
@@ -381,10 +411,12 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["94.5.4.3/22", "98.5.4.3/22", "99.5.4.3/22"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["94.5.4.3/22", "98.5.4.3/22", "99.5.4.3/22"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -397,10 +429,12 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2.2.2.3/22"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2.2.2.3/22"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.4",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -408,10 +442,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.10",
                             path: [1, 2, 3, 4321, 65000]
                         },
@@ -419,10 +455,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.9",
                             path: [1, 2, 3, 4321, 65000]
                         },
@@ -430,10 +468,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2001:db8:123::/48", "2001:db8:123::/49"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 4321, 65000]
                         },
@@ -441,10 +481,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2.2.2.5/22", "2001:db9:123::/49"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2.2.2.5/22", "2001:db9:123::/49"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -452,10 +494,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2.2.2.3/22", "2001:db9:123::/49"],
-                                next_hop: "124.0.0.5"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2.2.2.3/22", "2001:db9:123::/49"],
+                                    next_hop: "124.0.0.5"
+                                }
+                            ],
                             peer: "124.0.0.6",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -463,10 +507,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["2a0e:240::/32"],
-                                next_hop: "124.0.0.5"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["2a0e:240::/32"],
+                                    next_hop: "124.0.0.5"
+                                }
+                            ],
                             peer: "124.0.0.6",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -479,10 +525,12 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["82.112.100.0/24"], // Valid
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["82.112.100.0/24"], // Valid
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.4",
                             path: [1, 2, 3, 4321, 2914]
                         },
@@ -490,10 +538,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["8.8.8.8/22"], // Not covered
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["8.8.8.8/22"], // Not covered
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.4",
                             path: [1, 2, 3, 4321, 5060, 2914]
                         },
@@ -501,10 +551,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["103.21.244.0/24"], // Invalid
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["103.21.244.0/24"], // Invalid
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.4",
                             path: [1, 2, 3, 4321, 13335]
                         },
@@ -512,10 +564,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["175.254.205.0/25", "170.254.205.0/25"],
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [1, 2, 3, 4321]
                         },
@@ -528,10 +582,12 @@ export default class ConnectorTest extends Connector {
                 updates = [
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["9.5.4.3/22"], // Path not ok but prefix not monitored
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["9.5.4.3/22"], // Path not ok but prefix not monitored
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 100, 101, 106]
                         },
@@ -539,10 +595,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored but path ok
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored but path ok
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 100, 101, 104]
                         },
@@ -550,10 +608,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with unexpected downstream
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with unexpected downstream
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 100, 101, 106]
                         },
@@ -561,10 +621,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with unexpected upstream
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with unexpected upstream
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 30, 101, 104]
                         },
@@ -572,10 +634,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with empty downstream ok
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with empty downstream ok
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 80]
                         },
@@ -583,10 +647,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with empty downstream not ok
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with empty downstream not ok
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 80, 100]
                         },
@@ -594,10 +660,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with prepending and different origin
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with prepending and different origin
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 80, 102, 102, 102, 102, 50]
                         },
@@ -605,10 +673,12 @@ export default class ConnectorTest extends Connector {
                     },
                     {
                         data: {
-                            announcements: [{
-                                prefixes: ["99.5.4.3/22"], // Monitored, path with loop, skipped
-                                next_hop: "124.0.0.3"
-                            }],
+                            announcements: [
+                                {
+                                    prefixes: ["99.5.4.3/22"], // Monitored, path with loop, skipped
+                                    next_hop: "124.0.0.3"
+                                }
+                            ],
                             peer: "124.0.0.3",
                             path: [98, 99, 80, 102, 50, 101, 50, 102]
                         },

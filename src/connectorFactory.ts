@@ -35,7 +35,6 @@ import type Connector from "./connectors/connector";
 import type Input from "./inputs/input";
 
 export default class ConnectorFactory {
-
     declare connectors: Record<string, Connector>;
 
     constructor() {
@@ -53,7 +52,6 @@ export default class ConnectorFactory {
     loadConnectors = () => {
         const connectors = Object.keys(this.connectors);
         if (connectors.length === 0) {
-
             for (let connector of env.config.connectors) {
                 this.connectors[connector.name] = new connector.class(connector.name, connector.params || {}, env);
             }
@@ -61,7 +59,6 @@ export default class ConnectorFactory {
     };
 
     _connectConnector = (connector: Connector) => {
-
         connector.onError(error => {
             logger.log({
                 level: "error",
@@ -90,16 +87,15 @@ export default class ConnectorFactory {
             }
         });
 
-        return connector.connect()
-            .catch(error => {
-                // If not connected log the error and move on
-                if (error) {
-                    logger.log({
-                        level: "error",
-                        message: error
-                    });
-                }
-            });
+        return connector.connect().catch(error => {
+            // If not connected log the error and move on
+            if (error) {
+                logger.log({
+                    level: "error",
+                    message: error
+                });
+            }
+        });
     };
 
     connectConnectors = (params: Input) =>
@@ -109,21 +105,20 @@ export default class ConnectorFactory {
             if (connectors.length === 0) {
                 reject(new Error("No connections available"));
             } else {
-                const calls = connectors
-                    .map(connector => {
-                        return this._connectConnector(connector)
-                            .then(() => {
-                                connector.subscribe(params);
-                            })
-                            .catch((error) => {
-                                if (error) {
-                                    logger.log({
-                                        level: "error",
-                                        message: error
-                                    });
-                                }
-                            });
-                    });
+                const calls = connectors.map(connector => {
+                    return this._connectConnector(connector)
+                        .then(() => {
+                            connector.subscribe(params);
+                        })
+                        .catch(error => {
+                            if (error) {
+                                logger.log({
+                                    level: "error",
+                                    message: error
+                                });
+                            }
+                        });
+                });
 
                 resolve(Promise.all(calls));
             }

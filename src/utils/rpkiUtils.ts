@@ -84,7 +84,8 @@ export default class RpkiUtils {
         }
 
         if (this.params.markDataAsStaleAfterMinutes !== undefined) {
-            if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes!) { // With vrpFile it is null, which is compared as 0
+            if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes!) {
+                // With vrpFile it is null, which is compared as 0
                 this.logger.log({
                     level: "error",
                     message: `The specified markDataAsStaleAfterMinutes cannot be <= of refreshVrpListMinutes (${defaultMarkDataAsStaleAfterMinutes} minutes will be used).`
@@ -101,17 +102,17 @@ export default class RpkiUtils {
 
         this._loadRpkiValidator();
 
-        if (this.params.markDataAsStaleAfterMinutes! > 0) { // False if undefined
+        if (this.params.markDataAsStaleAfterMinutes! > 0) {
+            // False if undefined
             this._markAsStale();
             setInterval(this._markAsStale, this.params.markDataAsStaleAfterMinutes! * 60 * 1000);
         }
 
         this.queue = [];
         setInterval(this._validateQueue, 500); // Periodically validate prefixes-origin pairs
-    };
+    }
 
     _loadRpkiValidatorFromVrpProvider = () => {
-
         if (!this.rpki) {
             const rpkiValidatorOptions: ValidatorOptions = {
                 defaultRpkiApi: null,
@@ -133,7 +134,8 @@ export default class RpkiUtils {
     _watchVrpFile = (vrpFile: string) => {
         this._watchedVrpFile = vrpFile;
 
-        this._vrpFileWatcher = () => { // Watch the external file to refresh the list
+        this._vrpFileWatcher = () => {
+            // Watch the external file to refresh the list
             if (this.watchFileTimer) {
                 clearTimeout(this.watchFileTimer);
             }
@@ -158,7 +160,6 @@ export default class RpkiUtils {
     };
 
     _loadRpkiValidatorFromVrpFile = (vrpFile: string) => {
-
         if (fs.existsSync(vrpFile)) {
             try {
                 let vrps = JSON.parse(fs.readFileSync(vrpFile, "utf8"));
@@ -168,7 +169,6 @@ export default class RpkiUtils {
                         vrps = vrps.roas;
                     }
                     if (vrps.length > 0) {
-
                         if (this.rpki) {
                             this.rpki.empty();
                         } else {
@@ -181,7 +181,6 @@ export default class RpkiUtils {
 
                         this.rpki.setVRPs(vrps);
                         this._preCache();
-
                     } else {
                         this.logger.log({
                             level: "error",
@@ -189,7 +188,6 @@ export default class RpkiUtils {
                         });
                     }
                 }
-
             } catch (error) {
                 this.logger.log({
                     level: "error",
@@ -245,15 +243,15 @@ export default class RpkiUtils {
         }
         this.queue = [];
 
-        this.validateBatch(Object
-            .values(batch)
-            .map((elements) => {
+        this.validateBatch(
+            Object.values(batch).map(elements => {
                 const {message} = elements[0]!;
                 return {
                     prefix: message.prefix,
                     origin: message.originAS
                 };
-            }))
+            })
+        )
             .then((results = []) => {
                 for (let result of results) {
                     const key = result.origin.getId() + "-" + result.prefix;
@@ -277,53 +275,52 @@ export default class RpkiUtils {
     };
 
     validate = (prefix: string, origin: AS) => {
-        return this.validateBatch([{prefix, origin}])
-            // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
-            .then(results => results[0]);
+        return (
+            this.validateBatch([{prefix, origin}])
+                // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
+                .then(results => results[0])
+        );
     };
 
-    validateBatch = (batch: { prefix: string, origin: AS }[]): Promise<RpkiResult[] | undefined> => {
-        return this._preCache()
-            .then(() => {
-                return Promise.all(batch
-                    .map(({prefix, origin}) => {
+    validateBatch = (batch: {prefix: string; origin: AS}[]): Promise<RpkiResult[] | undefined> => {
+        return this._preCache().then(() => {
+            return Promise.all(
+                batch.map(({prefix, origin}) => {
+                    return this.rpki
+                        .validate(prefix, [origin.getValue()].flat()?.[0]!, true) // Validate first origin
+                        .then(result => {
+                            if (origin.isASset()) {
+                                // AS SET are always invalid
 
-                        return this.rpki.validate(prefix, [origin.getValue()].flat()?.[0]!, true) // Validate first origin
-                            .then(result => {
-
-                                if (origin.isASset()) { // AS SET are always invalid
-
-                                    return {
-                                        valid: false,
-                                        covering: result?.covering ?? [],
-                                        prefix,
-                                        origin
-                                    };
-                                } else if (result) {
-
-                                    return {
-                                        ...result,
-                                        prefix,
-                                        origin
-                                    };
-                                } else {
-
-                                    return {
-                                        valid: null,
-                                        covering: [],
-                                        prefix,
-                                        origin
-                                    };
-                                }
-                            });
-                    }))
-                    .catch((error): undefined => {
-                        this.logger.log({
-                            level: "error",
-                            message: "RPKI validation failed due to:" + error
+                                return {
+                                    valid: false,
+                                    covering: result?.covering ?? [],
+                                    prefix,
+                                    origin
+                                };
+                            } else if (result) {
+                                return {
+                                    ...result,
+                                    prefix,
+                                    origin
+                                };
+                            } else {
+                                return {
+                                    valid: null,
+                                    covering: [],
+                                    prefix,
+                                    origin
+                                };
+                            }
                         });
-                    });
+                })
+            ).catch((error): undefined => {
+                this.logger.log({
+                    level: "error",
+                    message: "RPKI validation failed due to:" + error
+                });
             });
+        });
     };
 
     getVRPs = (): Vrp[] => {
@@ -367,5 +364,4 @@ export default class RpkiUtils {
     getExpiringElements = (vrp: Vrp, expires: number) => {
         return this.rpki.getExpiringElements(vrp, expires, moment.utc().unix());
     };
-
 }

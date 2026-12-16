@@ -41,17 +41,18 @@ export interface MonitorVisibilityParams extends MonitorParams {
 }
 
 export default class MonitorVisibility extends Monitor<Withdrawal> {
-
     declare thresholdMinPeers: number;
 
     constructor(name: string, channel: string, params: MonitorVisibilityParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 40;
         if (params.threshold) {
-            throw new Error("The parameter threshold has been replaced by thresholdMinPeers and it will be soon deprecated.");
+            throw new Error(
+                "The parameter threshold has been replaced by thresholdMinPeers and it will be soon deprecated."
+            );
         }
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
@@ -65,9 +66,9 @@ export default class MonitorVisibility extends Monitor<Withdrawal> {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            return (peers === 1) ?
-                `The prefix ${alerts[0].matchedMessage.prefix} (${alerts[0].matchedRule.description}) it's no longer visible (withdrawn) from the peer ${alerts[0].matchedMessage.peer}` :
-                `The prefix ${alerts[0].matchedMessage.prefix} (${alerts[0].matchedRule.description}) has been withdrawn. It is no longer visible from ${peers} peers`;
+            return peers === 1
+                ? `The prefix ${alerts[0].matchedMessage.prefix} (${alerts[0].matchedRule.description}) it's no longer visible (withdrawn) from the peer ${alerts[0].matchedMessage.peer}`
+                : `The prefix ${alerts[0].matchedMessage.prefix} (${alerts[0].matchedRule.description}) has been withdrawn. It is no longer visible from ${peers} peers`;
         } else {
             return false;
         }
@@ -79,14 +80,9 @@ export default class MonitorVisibility extends Monitor<Withdrawal> {
 
         for (let matchedRule of matchedRules) {
             if (!matchedRule.ignore && ipUtils._isEqualPrefix(matchedRule.prefix, messagePrefix)) {
-
                 let key = matchedRule.prefix;
 
-                this.publishAlert(key,
-                    matchedRule.asn.getId(),
-                    matchedRule,
-                    message,
-                    {});
+                this.publishAlert(key, matchedRule.asn.getId(), matchedRule, message, {});
             }
         }
 

@@ -53,33 +53,22 @@ global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
 const worker = require("../index");
 
 describe("External groups file", function () {
-
     it("load groups", function () {
         const config = worker.config;
         expect(config.groupsFile).to.equal("groups.test.yml");
-        expect(config.reports[0].params.userGroups).to
-            .containSubset({
-                test: [
-                    "filename"
-                ]
-            });
-    })
-        .timeout(asyncTimeout);
+        expect(config.reports[0].params.userGroups).to.containSubset({
+            test: ["filename"]
+        });
+    }).timeout(asyncTimeout);
 
     it("watch groups", function () {
-
         fs.copyFileSync("tests/groups.test.after.yml", "volumetests/groups.test.yml");
 
         return eventually(() => {
             const config = worker.config;
-            expect(config.reports[0].params.userGroups).to
-                .containSubset({
-                    test: [
-                        "filename-after"
-                    ]
-                });
+            expect(config.reports[0].params.userGroups).to.containSubset({
+                test: ["filename-after"]
+            });
         });
-
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 });

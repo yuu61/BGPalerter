@@ -54,7 +54,6 @@ describe("Reports 1", function () {
         consumer
             .subscribe({topic: "bgpalerter", fromBeginning: true})
             .then(() => {
-
                 pubSub.publish("test-type", "visibility");
                 consumer.run({
                     eachMessage: ({topic, partition, message}) => {
@@ -69,7 +68,5 @@ describe("Reports 1", function () {
             .catch(error => {
                 console.log(error);
             });
-
     }).timeout(asyncTimeout);
-
 });

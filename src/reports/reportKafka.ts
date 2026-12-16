@@ -43,7 +43,6 @@ export interface ReportKafkaParams extends ReportParams {
 }
 
 export default class ReportKafka extends Report {
-
     declare params: ReportKafkaParams;
     declare client: Kafka | null;
     declare clientId: string;
@@ -79,7 +78,6 @@ export default class ReportKafka extends Report {
 
     _connectToKafka = () => {
         if (!this.connecting) {
-
             this.client = new Kafka({
                 logLevel: logLevel.ERROR,
                 clientId: this.clientId,
@@ -93,7 +91,7 @@ export default class ReportKafka extends Report {
                 .then(() => {
                     this.connected = true;
                 })
-                .catch((error) => {
+                .catch(error => {
                     this.logger.log({
                         level: "error",
                         message: "Kafka connector error: " + error

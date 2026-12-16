@@ -41,7 +41,6 @@ export interface ReportFileParams extends ReportParams {
 }
 
 export default class ReportFile extends Report {
-
     declare params: ReportFileParams;
     declare persistAlerts?: boolean | undefined;
     declare alertsDirectory: string;

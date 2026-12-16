@@ -52,12 +52,11 @@ interface RpkiExtra {
 }
 
 export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
-
     declare params: MonitorRPKIParams;
     declare thresholdMinPeers: number;
     declare cacheValidPrefixesMs: number;
     declare seenRpkiValidAnnouncementsKey: string;
-    declare seenRpkiValidAnnouncements: Record<string, { date: number, rpkiValid: boolean }>;
+    declare seenRpkiValidAnnouncements: Record<string, {date: number; rpkiValid: boolean}>;
     declare seenRpkiValidAnnouncementsTimer?: NodeJS.Timeout;
     declare queue: unknown[];
 
@@ -77,7 +76,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
         this.storage // Reload the previously discovered ROAs (needed to alert in case of disappearing ROAs)
             .get(this.seenRpkiValidAnnouncementsKey)
             .then(prefixes => {
-                this.seenRpkiValidAnnouncements = (prefixes) ? prefixes : {};
+                this.seenRpkiValidAnnouncements = prefixes ? prefixes : {};
             })
             .catch(error => {
                 this.logger.log({
@@ -87,7 +86,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             });
 
         this.queue = [];
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredASns();
@@ -104,8 +103,11 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             const firstAlert = alerts[0];
             const message = firstAlert.matchedMessage;
             const extra = firstAlert.extra;
-            const covering = (extra.covering && extra.covering.length) ? extra.covering.map(i => `${i.prefix}|AS${i.asn}|maxLength:${i.maxLength}`).join(", ") : false;
-            const coveringString = (covering) ? `. Valid ROAs: ${covering}` : "";
+            const covering =
+                extra.covering && extra.covering.length
+                    ? extra.covering.map(i => `${i.prefix}|AS${i.asn}|maxLength:${i.maxLength}`).join(", ")
+                    : false;
+            const coveringString = covering ? `. Valid ROAs: ${covering}` : "";
 
             if (extra.roaDisappeared && this.params.checkDisappearing) {
                 return `The route ${message.prefix} announced by ${message.originAS} is no longer covered by a ROA`;
@@ -123,42 +125,40 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
         const prefix = result.prefix;
         const origin = result.origin.getValue();
         if (result && !this.rpki.getStatus().stale) {
-
             const rpkiMetadata = this.rpki.getMetadata();
 
-            const cacheKey = "a" + [prefix, origin]
-                .join("-")
-                .replace(/\./g, "_")
-                .replace(/\:/g, "_")
-                .replace(/\//g, "_");
+            const cacheKey =
+                "a" + [prefix, origin].join("-").replace(/\./g, "_").replace(/\:/g, "_").replace(/\//g, "_");
 
             const key = `${cacheKey}-${result.valid}`;
 
             if (result.valid === null) {
-
                 const cache = this.seenRpkiValidAnnouncements[cacheKey];
-                if (cache && cache.rpkiValid && (cache.date + this.cacheValidPrefixesMs) >= new Date().getTime()) { // valid cache
-                    this.publishAlert(key,
-                        prefix,
-                        matchedRule,
-                        message,
-                        {rpkiMetadata, covering: null, valid: null, roaDisappeared: true, subType: "rpki-disappear"});
+                if (cache && cache.rpkiValid && cache.date + this.cacheValidPrefixesMs >= new Date().getTime()) {
+                    // valid cache
+                    this.publishAlert(key, prefix, matchedRule, message, {
+                        rpkiMetadata,
+                        covering: null,
+                        valid: null,
+                        roaDisappeared: true,
+                        subType: "rpki-disappear"
+                    });
                 } else if (this.params.checkUncovered) {
-                    this.publishAlert(key,
-                        prefix,
-                        matchedRule,
-                        message,
-                        {rpkiMetadata, covering: null, valid: null, subType: "rpki-unknown"});
+                    this.publishAlert(key, prefix, matchedRule, message, {
+                        rpkiMetadata,
+                        covering: null,
+                        valid: null,
+                        subType: "rpki-unknown"
+                    });
                 }
             } else if (result.valid === false) {
-                this.publishAlert(key,
-                    prefix,
-                    matchedRule,
-                    message,
-                    {rpkiMetadata, covering: result.covering, valid: false, subType: "rpki-invalid"});
-
+                this.publishAlert(key, prefix, matchedRule, message, {
+                    rpkiMetadata,
+                    covering: result.covering,
+                    valid: false,
+                    subType: "rpki-invalid"
+                });
             } else if (result.valid) {
-
                 // Refresh dictionary
                 this.seenRpkiValidAnnouncements[cacheKey] = {
                     date: new Date().getTime(),
@@ -188,7 +188,6 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
                             });
                         });
                 }, 1000);
-
             }
         }
     };
@@ -206,8 +205,10 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
             if (matchedPrefixRules.length) {
                 for (let matchedPrefixRule of matchedPrefixRules) {
-                    if (matchedPrefixRule.matched) { // There is a prefix match
-                        if (!matchedPrefixRule.matched.ignore && matchedPrefixRule.included) { // The prefix match is not excluded in any way
+                    if (matchedPrefixRule.matched) {
+                        // There is a prefix match
+                        if (!matchedPrefixRule.matched.ignore && matchedPrefixRule.included) {
+                            // The prefix match is not excluded in any way
                             this.validate(message, matchedPrefixRule.matched);
                         }
                     }
@@ -218,7 +219,6 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
                     this.validate(message, matchedASRule);
                 }
             }
-
         } catch (error) {
             this.logger.log({
                 level: "error",

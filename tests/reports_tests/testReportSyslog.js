@@ -68,14 +68,12 @@ describe("Reports 1", function () {
                     }
                 }
             }
-        })
-            .listen(1516, function (error) {
-                if (error) {
-                    console.log(error);
-                }
-            });
+        }).listen(1516, function (error) {
+            if (error) {
+                console.log(error);
+            }
+        });
 
         pubSub.publish("test-type", "visibility");
     }).timeout(asyncTimeout);
-
 });

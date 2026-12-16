@@ -4,13 +4,12 @@ import type Input from "../inputs/input";
 import type {Alert, Env, NonEmptyArray} from "../types";
 
 export default class monitorPassthrough extends Monitor<any> {
-
     declare count: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.count = 0;
-    };
+    }
 
     override updateMonitoredResources = () => {
         // nothing
@@ -28,7 +27,8 @@ export default class monitorPassthrough extends Monitor<any> {
     override monitor = (message: any) =>
         new Promise((resolve, reject) => {
             const prefix = message.prefix;
-            this.publishAlert(this.count,
+            this.publishAlert(
+                this.count,
                 prefix,
                 {
                     prefix: "0.0.0.0/0",
@@ -36,7 +36,8 @@ export default class monitorPassthrough extends Monitor<any> {
                     description: "test"
                 },
                 message,
-                {});
+                {}
+            );
 
             this.count++;
 

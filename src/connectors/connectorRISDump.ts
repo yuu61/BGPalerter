@@ -53,7 +53,6 @@ interface DumpEntry {
 }
 
 export default class ConnectorRISDump extends Connector {
-
     declare params: ConnectorRISDumpParams;
     declare withdrawNotVisible: boolean;
     declare storage: Storage;
@@ -81,7 +80,7 @@ export default class ConnectorRISDump extends Connector {
                     });
                 });
         }
-    };
+    }
 
     static override transform = (message: BgpMessage) => {
         return [message];
@@ -102,7 +101,7 @@ export default class ConnectorRISDump extends Connector {
             params: {
                 resource,
                 rrcs: "0,11,13,14,15,16",
-                "unix_timestamps": "TRUE",
+                unix_timestamps: "TRUE",
                 starttime: moment(stop).subtract(2, "minutes").unix(),
                 stoptime: stop.unix()
             }
@@ -133,7 +132,8 @@ export default class ConnectorRISDump extends Connector {
                         } satisfies Announcement);
                     }
 
-                    if (this.withdrawNotVisible) { // This feature is not reachable for now
+                    if (this.withdrawNotVisible) {
+                        // This feature is not reachable for now
                         for (let entry of dump) {
                             if (!sent[entry.target_prefix]) {
                                 this._message({
@@ -158,18 +158,19 @@ export default class ConnectorRISDump extends Connector {
     _subscribe = (input: Input) => {
         if (this._shouldDownloadDump()) {
             const asns = input.getMonitoredASns().map(i => i.asn);
-            const prefixes = input.getMonitoredPrefixes().filter(i => !asns.includes(i.asn)).map(i => i.prefix);
+            const prefixes = input
+                .getMonitoredPrefixes()
+                .filter(i => !asns.includes(i.asn))
+                .map(i => i.prefix);
             const dumps = [...asns, ...prefixes];
 
             if (dumps.length) {
-                this.storage
-                    .set(`run-${this.name}`, moment.utc().unix())
-                    .catch(error => {
-                        this.logger.log({
-                            level: "error",
-                            message: error
-                        });
+                this.storage.set(`run-${this.name}`, moment.utc().unix()).catch(error => {
+                    this.logger.log({
+                        level: "error",
+                        message: error
                     });
+                });
 
                 return batchPromises(1, dumps, this._loadResource);
             }
@@ -192,4 +193,4 @@ export default class ConnectorRISDump extends Connector {
 
         return Promise.resolve();
     };
-};
+}

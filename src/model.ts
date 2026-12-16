@@ -5,31 +5,31 @@ export class Path {
 
     constructor(listAS: AS[]) {
         this.value = listAS;
-    };
+    }
 
     getFirst(): AS | null {
         return this.value[0] ?? null;
-    };
+    }
 
     getLast(): AS | null {
         return this.value[this.value.length - 1] ?? null;
-    };
+    }
 
     length() {
         return this.value.length;
-    };
+    }
 
     toString() {
         return JSON.stringify(this.toJSON());
-    };
+    }
 
     getValues() {
         return this.value.map(i => i.getValue());
-    };
+    }
 
     toJSON() {
         return this.getValues();
-    };
+    }
 
     _hasLoop(arr: number[]): boolean {
         const seen = new Set();
@@ -50,7 +50,8 @@ export class Path {
     getNeighbors(of: AS): [AS | null, AS | null] {
         const simplePath = this.getSimplePath();
 
-        if (this._hasLoop(simplePath)) { // Skip BGP loops
+        if (this._hasLoop(simplePath)) {
+            // Skip BGP loops
             return [null, null];
         }
 
@@ -60,7 +61,6 @@ export class Path {
         const i = path.indexOf(asn);
 
         if (i >= 0) {
-
             const left = path?.[i - 1];
             const right = path?.[i + 1];
 
@@ -68,11 +68,11 @@ export class Path {
         } else {
             return [null, null];
         }
-    };
+    }
 
     includes(asn: AS): boolean {
         return this.value.some(i => i.includes(asn));
-    };
+    }
 }
 
 export class AS {
@@ -87,7 +87,7 @@ export class AS {
         this.ASset = false;
         this._valid = null;
 
-        if (["string", "number"].includes(typeof (numbers))) {
+        if (["string", "number"].includes(typeof numbers)) {
             this.numbers = [numbers as number];
         } else if (numbers instanceof Array && numbers.length) {
             if (numbers.length > 1) {
@@ -111,53 +111,60 @@ export class AS {
     }
 
     getId(): number | string {
-        return (this.numbers.length === 1) ? this.numbers[0] : this.numbers.sort().join("-");
-    };
+        return this.numbers.length === 1 ? this.numbers[0] : this.numbers.sort().join("-");
+    }
 
     isValid(): boolean {
         if (this._valid === null) {
-            this._valid = this.numbers &&
+            this._valid =
+                this.numbers &&
                 this.numbers.length > 0 &&
-                this.numbers
-                    .every(asn => {
-
-                        try {
-                            const intAsn = parseInt(asn as unknown as string);
-                            if (intAsn != asn) {
-                                return false;
-                            }
-                            asn = intAsn;
-                        } catch (e) {
+                this.numbers.every(asn => {
+                    try {
+                        const intAsn = parseInt(asn as unknown as string);
+                        if (intAsn != asn) {
                             return false;
                         }
+                        asn = intAsn;
+                    } catch (e) {
+                        return false;
+                    }
 
-                        return asn >= 0 && asn <= 4294967295;
-                    }) &&
+                    return asn >= 0 && asn <= 4294967295;
+                }) &&
                 [...new Set(this.numbers.map(i => parseInt(i as unknown as string)))].length === this.numbers.length;
         }
 
         return this._valid;
-    };
+    }
 
     includes(ASn: AS): boolean {
         return ASn.numbers.every(i => this.numbers.includes(i));
-    };
+    }
 
     isASset() {
         return this.ASset;
-    };
+    }
 
     getValue(): number | number[] {
-        return (this.numbers.length > 1) ? this.numbers : this.numbers[0];
-    };
+        return this.numbers.length > 1 ? this.numbers : this.numbers[0];
+    }
 
     toString() {
         const list = this.numbers.map(i => "AS" + i);
 
-        return (list.length === 1 ? list : list.slice(0, list.length - 1).map(i => [i, ", "]).concat(["and ", list[list.length - 1]!]).flat()).join("");
-    };
+        return (
+            list.length === 1
+                ? list
+                : list
+                      .slice(0, list.length - 1)
+                      .map(i => [i, ", "])
+                      .concat(["and ", list[list.length - 1]!])
+                      .flat()
+        ).join("");
+    }
 
     toJSON() {
         return this.numbers;
-    };
+    }
 }

@@ -6,7 +6,6 @@ export interface BufferItem {
 }
 
 export default class LossyBuffer {
-
     declare callback: ((items: BufferItem[]) => void) | null;
     declare buffer: BufferItem[];
     declare bufferSize: number;
@@ -20,7 +19,7 @@ export default class LossyBuffer {
         setInterval(this.sendData, cleaningInterval);
         this.alertOnce = false;
         this.logger = logger;
-    };
+    }
 
     sendData = () => {
         if (this.callback && this.buffer.length) {
@@ -32,19 +31,17 @@ export default class LossyBuffer {
     add = (item: BufferItem) => {
         if (this.buffer.length <= this.bufferSize) {
             this.buffer.push(item);
-
         } else if (!this.alertOnce) {
             this.alertOnce = true;
             this.logger.log({
                 level: "error",
-                message: "The data rate is too high, messages are getting dropped due to full buffer. Increase the buffer size if you think your machine could handle more."
+                message:
+                    "The data rate is too high, messages are getting dropped due to full buffer. Increase the buffer size if you think your machine could handle more."
             });
         }
-
     };
 
     onData = (callback: (items: BufferItem[]) => void) => {
         this.callback = callback;
     };
-
 }

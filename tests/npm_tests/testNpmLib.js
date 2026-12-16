@@ -40,9 +40,8 @@ const asyncTimeout = 20000;
 const Config = require("../../src/config/config").default;
 
 const ConfigTest = function () {
-
     this.retrieve = () => {
-        const data = (new Config()).default;
+        const data = new Config().default;
 
         data.test = true;
 
@@ -55,12 +54,10 @@ const ConfigTest = function () {
 };
 
 describe("External Connector", function () {
-
     it("load external connector", function () {
         const Worker = require("../../src/worker").default;
         const worker = new Worker({volume, configConnector: ConfigTest});
         const config = worker.config;
         expect(config.test).to.equal(true);
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 });

@@ -11,9 +11,7 @@ import type Monitor from "./monitors/monitor";
 import type Report from "./reports/report";
 import type Config from "./config/config";
 
-
 export type NonEmptyArray<T> = [T, ...T[]];
-
 
 // Logging
 
@@ -27,7 +25,6 @@ export interface LogEntry {
 export interface Logger {
     log(entry: LogEntry): void;
 }
-
 
 // Messages, produced by the transform method of the connectors
 
@@ -65,7 +62,6 @@ export type BgpMessage = Announcement | Withdrawal;
 
 export type Message = BgpMessage | SoftwareUpdate;
 
-
 // Monitored resources
 
 export interface PathRule {
@@ -95,7 +91,6 @@ export interface MonitoredAS {
     downstreams?: AS | null;
 }
 
-
 // The content of prefixes.yml
 
 export interface PrefixRule {
@@ -121,7 +116,7 @@ export interface PrefixListOptions {
     generate?: GeneratePrefixesParameters;
 }
 
-export type PrefixList = Record<string, PrefixRule> & { options?: PrefixListOptions };
+export type PrefixList = Record<string, PrefixRule> & {options?: PrefixListOptions};
 
 export interface GeneratePrefixesParameters {
     asnList?: string[] | null;
@@ -139,7 +134,6 @@ export interface GeneratePrefixesParameters {
     upstreams?: boolean;
     downstreams?: boolean;
 }
-
 
 // Alerts
 
@@ -172,7 +166,6 @@ export interface AlertGroup {
     data: NonEmptyArray<Alert>;
     hash?: string;
 }
-
 
 // Configuration
 
@@ -277,7 +270,6 @@ export interface LoadedConfig extends Omit<UserConfig, "connectors" | "monitors"
     volume: string; // Empty if not configured
 }
 
-
 // Environment, shared by all the components
 
 export interface Env {
@@ -292,16 +284,21 @@ export interface Env {
     agent?: unknown;
 }
 
-
 // Constructors of the pluggable components
 
 export interface ConnectorConstructor {
-    new(name: string, params: any, env: Env): Connector;
+    new (name: string, params: any, env: Env): Connector;
 
     transform(message: any): Message[] | undefined;
 }
 
-export type MonitorConstructor = new (name: string, channel: string, params: any, env: Env, input: Input) => Monitor<any, any>;
+export type MonitorConstructor = new (
+    name: string,
+    channel: string,
+    params: any,
+    env: Env,
+    input: Input
+) => Monitor<any, any>;
 
 export type ReportConstructor = new (channels: string[], params: any, env: Env) => Report;
 

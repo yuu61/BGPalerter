@@ -51,135 +51,137 @@ fs.copyFileSync("tests/neighbor_tests/config.test.yml", volume + "config.test.ym
 fs.copyFileSync("tests/neighbor_tests/prefixes.test.yml", volume + "prefixes.test.yml");
 fs.copyFileSync("tests/neighbor_tests/groups.test.yml", volume + "groups.test.yml");
 
-
 const worker = require("../../index");
 const pubSub = worker.pubSub;
 
 describe("Alerting", function () {
-
     it("path-neighbors monitoring reporting", function (done) {
-
         const expectedData = {
             "101-30": {
-                "id": "101-30",
-                "truncated": false,
-                "origin": "path-neighbors",
-                "affected": 101,
-                "message": "A new upstream of AS101 has been detected: AS30",
-                "data": [{
-                    "affected": 101,
-                    "matchedRule": {
-                        "asn": [101],
-                        "group": ["default"],
-                        "upstreams": [100],
-                        "downstreams": [104]
-                    },
-                    "matchedMessage": {
-                        "type": "announcement",
-                        "prefix": "99.5.4.3/22",
-                        "peer": "124.0.0.3",
-                        "path": [98, 99, 30, 101, 104],
-                        "originAS": [104],
-                        "nextHop": "124.0.0.3",
-                        "aggregator": null,
-                        "communities": []
-                    },
-                    "extra": {"side": "upstream", "neighbor": 30}
-                }]
+                id: "101-30",
+                truncated: false,
+                origin: "path-neighbors",
+                affected: 101,
+                message: "A new upstream of AS101 has been detected: AS30",
+                data: [
+                    {
+                        affected: 101,
+                        matchedRule: {
+                            asn: [101],
+                            group: ["default"],
+                            upstreams: [100],
+                            downstreams: [104]
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "99.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [98, 99, 30, 101, 104],
+                            originAS: [104],
+                            nextHop: "124.0.0.3",
+                            aggregator: null,
+                            communities: []
+                        },
+                        extra: {side: "upstream", neighbor: 30}
+                    }
+                ]
             },
 
             "80-100": {
-                "id": "80-100",
-                "truncated": false,
-                "origin": "path-neighbors",
-                "affected": 80,
-                "message": "A new downstream of AS80 has been detected: AS100",
-                "data": [{
-                    "affected": 80,
-                    "matchedRule": {
-                        "asn": [80],
-                        "group": ["default"],
-                        "upstreams": [99],
-                        "downstreams": null
-                    },
-                    "matchedMessage": {
-                        "type": "announcement",
-                        "prefix": "99.5.4.3/22",
-                        "peer": "124.0.0.3",
-                        "path": [98, 99, 80, 100],
-                        "originAS": [100],
-                        "nextHop": "124.0.0.3",
-                        "aggregator": null,
-                        "communities": []
-                    },
-                    "extra": {"side": "downstream", "neighbor": 100}
-                }]
+                id: "80-100",
+                truncated: false,
+                origin: "path-neighbors",
+                affected: 80,
+                message: "A new downstream of AS80 has been detected: AS100",
+                data: [
+                    {
+                        affected: 80,
+                        matchedRule: {
+                            asn: [80],
+                            group: ["default"],
+                            upstreams: [99],
+                            downstreams: null
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "99.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [98, 99, 80, 100],
+                            originAS: [100],
+                            nextHop: "124.0.0.3",
+                            aggregator: null,
+                            communities: []
+                        },
+                        extra: {side: "downstream", neighbor: 100}
+                    }
+                ]
             },
 
             "101-106": {
-                "id": "101-106",
-                "truncated": false,
-                "origin": "path-neighbors",
-                "affected": 101,
-                "message": "A new downstream of AS101 has been detected: AS106",
-                "data": [{
-                    "affected": 101,
-                    "matchedRule": {
-                        "asn": [101],
-                        "group": ["default"],
-                        "upstreams": [100],
-                        "downstreams": [104]
-                    },
-                    "matchedMessage": {
-                        "type": "announcement",
-                        "prefix": "9.5.4.3/22",
-                        "peer": "124.0.0.3",
-                        "path": [98, 99, 100, 101, 106],
-                        "originAS": [106],
-                        "nextHop": "124.0.0.3",
-                        "aggregator": null,
-                        "communities": []
-                    },
-                    "extra": {"side": "downstream", "neighbor": 106}
-                }]
+                id: "101-106",
+                truncated: false,
+                origin: "path-neighbors",
+                affected: 101,
+                message: "A new downstream of AS101 has been detected: AS106",
+                data: [
+                    {
+                        affected: 101,
+                        matchedRule: {
+                            asn: [101],
+                            group: ["default"],
+                            upstreams: [100],
+                            downstreams: [104]
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "9.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [98, 99, 100, 101, 106],
+                            originAS: [106],
+                            nextHop: "124.0.0.3",
+                            aggregator: null,
+                            communities: []
+                        },
+                        extra: {side: "downstream", neighbor: 106}
+                    }
+                ]
             },
             "80-102": {
-                "id": "80-102",
-                "truncated": false,
-                "origin": "path-neighbors",
-                "affected": 80,
-                "message": "A new downstream of AS80 has been detected: AS102",
-                "data": [{
-                    "affected": 80,
-                    "matchedRule": {
-                        "asn": [80],
-                        "group": ["default"],
-                        "upstreams": [99],
-                        "downstreams": null
-                    },
-                    "matchedMessage": {
-                        "type": "announcement",
-                        "prefix": "99.5.4.3/22",
-                        "peer": "124.0.0.3",
-                        "path": [98, 99, 80, 102, 102, 102, 102, 50],
-                        "originAS": [50],
-                        "nextHop": "124.0.0.3",
-                        "aggregator": null,
-                        "communities": []
-                    },
-                    "extra": {
-                        "side": "downstream",
-                        "neighbor": 102
+                id: "80-102",
+                truncated: false,
+                origin: "path-neighbors",
+                affected: 80,
+                message: "A new downstream of AS80 has been detected: AS102",
+                data: [
+                    {
+                        affected: 80,
+                        matchedRule: {
+                            asn: [80],
+                            group: ["default"],
+                            upstreams: [99],
+                            downstreams: null
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "99.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [98, 99, 80, 102, 102, 102, 102, 50],
+                            originAS: [50],
+                            nextHop: "124.0.0.3",
+                            aggregator: null,
+                            communities: []
+                        },
+                        extra: {
+                            side: "downstream",
+                            neighbor: 102
+                        }
                     }
-                }]
+                ]
             }
-
-
         };
 
         let pathNeighborsTestcompleted = false;
         pubSub.subscribe("path-neighbors", (message, type) => {
-
             if (!pathNeighborsTestcompleted) {
                 try {
                     message = JSON.parse(JSON.stringify(message));
@@ -188,11 +190,7 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
                     expect(message).to.containSubset(expectedData[id]);
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -208,7 +206,5 @@ describe("Alerting", function () {
             }
         });
         pubSub.publish("test-type", "path-neighbors");
-
     }).timeout(asyncTimeout);
-
 });

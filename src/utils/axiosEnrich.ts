@@ -23,12 +23,13 @@ const retry = function (sendRequest: HttpClient, error: unknown, params: Options
 };
 
 export default function (axios: typeof axiosInstance, userAgent?: string): HttpClient {
-    const sendRequest: HttpClient = params => typeof axios.request === "function" ? (axios.request as HttpClient)(params) : axios(params);
+    const sendRequest: HttpClient = params =>
+        typeof axios.request === "function" ? (axios.request as HttpClient)(params) : axios(params);
 
     return params => {
         const requestParams = params || {};
-        const headers: Record<string, string> & { common?: string } = {
-            ...(requestParams.headers as Record<string, string> || {})
+        const headers: Record<string, string> & {common?: string} = {
+            ...((requestParams.headers as Record<string, string>) || {})
         };
 
         if (userAgent && headers["user-agent"] == null && headers["User-Agent"] == null) {

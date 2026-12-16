@@ -44,10 +44,9 @@ export interface ReportAlertaParams extends ReportParams {
 }
 
 export default class ReportAlerta extends Report {
-
     declare params: ReportAlertaParams;
     declare environment: string;
-    declare headers: { Authorization?: string };
+    declare headers: {Authorization?: string};
 
     constructor(channels: string[], params: ReportAlertaParams, env: Env) {
         super(channels, params, env);
@@ -69,18 +68,19 @@ export default class ReportAlerta extends Report {
         if (this.params.token) {
             this.headers.Authorization = "Bearer " + this.params.token;
         }
-
     }
 
     _createAlertaAlert = (url: string, channel: string, content: AlertGroup) => {
-
-        const severity = (this.params && this.params.severity && this.params.severity[channel])
-            ? this.params.severity[channel]
-            : "informational"; // informational level
+        const severity =
+            this.params && this.params.severity && this.params.severity[channel]
+                ? this.params.severity[channel]
+                : "informational"; // informational level
         const context = this.getContext(channel, content);
 
         if (this.params.resource_templates) {
-            throw new Error("The resource_templates parameter has been deprecated in favour of resourceTemplates. Please update your config.yml file accordingly.");
+            throw new Error(
+                "The resource_templates parameter has been deprecated in favour of resourceTemplates. Please update your config.yml file accordingly."
+            );
         }
 
         // @ts-expect-error without a default template, the alerts of the channels not configured are lost with a TypeError
@@ -100,13 +100,12 @@ export default class ReportAlerta extends Report {
                 severity: severity,
                 environment: this.environment
             }
-        })
-            .catch((error) => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        }).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
     override getUserGroup = (group: string | string[]): string => {
@@ -119,7 +118,7 @@ export default class ReportAlerta extends Report {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
+            groups = groups.length ? [...new Set(groups)] : ["default"];
 
             for (let group of groups) {
                 const url = this.getUserGroup(group);

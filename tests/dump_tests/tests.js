@@ -51,9 +51,7 @@ fs.copyFileSync("tests/dump_tests/config.test.yml", volume + "config.test.yml");
 fs.copyFileSync("tests/dump_tests/prefixes.test.yml", volume + "prefixes.test.yml");
 
 describe("Alerting", function () {
-
     it("RIS dump test", function (done) {
-
         const worker = require("../../index");
         const pubSub = worker.pubSub;
 
@@ -82,8 +80,7 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
+                    expect(message).to.containSubset(expectedData[id]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -98,7 +95,5 @@ describe("Alerting", function () {
                 done(error);
             }
         });
-
     }).timeout(asyncTimeout);
-
 });

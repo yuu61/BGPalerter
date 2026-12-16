@@ -43,7 +43,6 @@ export interface UptimeApiParams {
 }
 
 export default class UptimeApi extends Uptime {
-
     declare params: UptimeApiParams;
     declare server: null;
 
@@ -54,14 +53,13 @@ export default class UptimeApi extends Uptime {
         let restDefault = env.config.rest || {port: params.port, host: params.host};
         const rest = new RestApi(restDefault);
 
-        rest.addUrl("/status", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/status", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
-    };
+        });
+    }
 
     respond = (req: Request, res: Response, next: NextFunction) => {
         (res as any).contentType = "json";
@@ -72,7 +70,4 @@ export default class UptimeApi extends Uptime {
         res.send(response);
         next();
     };
-
 }
-
-

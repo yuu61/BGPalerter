@@ -44,7 +44,6 @@ export interface ReportEmailParams extends ReportParams {
 }
 
 export default class ReportEmail extends Report {
-
     declare params: ReportEmailParams;
     declare emailTemplates: emailTemplates;
     declare templates: Record<string, string>;
@@ -61,10 +60,10 @@ export default class ReportEmail extends Report {
             this.enabled = false;
             this.logger.log({
                 level: "error",
-                message: "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
+                message:
+                    "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
             });
         } else {
-
             this.transporter = nodemailer.createTransport(this.params.smtp);
 
             for (let channel of channels) {
@@ -93,8 +92,7 @@ export default class ReportEmail extends Report {
                 }
             }, 3000);
         }
-    };
-
+    }
 
     override getUserGroup = (group: string | string[]): string[] => {
         const groups = this.params.notifiedEmails || this.params.userGroups || {};
@@ -114,9 +112,7 @@ export default class ReportEmail extends Report {
             .filter(item => !!item);
 
         try {
-            return [...new Set(users)]
-                .map(user => this.getUserGroup(user as string | string[]))
-                .filter(item => !!item);
+            return [...new Set(users)].map(user => this.getUserGroup(user as string | string[])).filter(item => !!item);
         } catch (error) {
             this.logger.log({
                 level: "error",
@@ -135,23 +131,19 @@ export default class ReportEmail extends Report {
     };
 
     _sendEmail = (email: SendMailOptions) => {
-        this.transporter!
-            .sendMail(email)
-            .catch(error => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        this.transporter!.sendMail(email).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
     override report = (channel: string, content: AlertGroup) => {
-
         if (this.enabled) {
             const emailGroups = this.getEmails(content);
 
             for (let emails of emailGroups) {
-
                 const text = this.getEmailText(channel, content);
 
                 if (text) {

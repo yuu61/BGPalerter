@@ -37,7 +37,6 @@ import type Input from "../inputs/input";
 import type {Env, SoftwareUpdate} from "../types";
 
 export default class ConnectorSwUpdates extends Connector {
-
     constructor(name: string, params: ConnectorParams, env: Env) {
         super(name, params, env);
     }
@@ -57,7 +56,6 @@ export default class ConnectorSwUpdates extends Connector {
             url: "https://raw.githubusercontent.com/nttgin/BGPalerter/main/package.json"
         })
             .then(data => {
-
                 if (data && data.data && data.data.version && semver.gt(data.data.version, this.version)) {
                     this._message({
                         type: "software-update",
@@ -83,4 +81,4 @@ export default class ConnectorSwUpdates extends Connector {
             setInterval(this._checkForUpdates, 1000 * 3600 * 24 * 5); // Check every 5 days
             resolve(true);
         });
-};
+}

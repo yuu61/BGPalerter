@@ -37,14 +37,13 @@ import type Input from "../inputs/input";
 import type {Alert, Announcement, Env, Message, NonEmptyArray} from "../types";
 
 export default class MonitorNewPrefix extends Monitor<Announcement> {
-
     declare thresholdMinPeers: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredMoreSpecifics();
@@ -68,24 +67,25 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
     };
 
     override monitor = (message: Announcement) => {
-
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
         for (let matchedRule of matchedRules) {
-            if (!matchedRule.ignore &&
+            if (
+                !matchedRule.ignore &&
                 matchedRule.asn.includes(message.originAS) &&
-                !ipUtils._isEqualPrefix(matchedRule.prefix, messagePrefix)) {
-
-                this.publishAlert(message.originAS.getId() + "-" + message.prefix,
+                !ipUtils._isEqualPrefix(matchedRule.prefix, messagePrefix)
+            ) {
+                this.publishAlert(
+                    message.originAS.getId() + "-" + message.prefix,
                     matchedRule.asn.getId(),
                     matchedRule,
                     message,
-                    {});
+                    {}
+                );
             }
         }
 
         return Promise.resolve(true);
     };
-
 }

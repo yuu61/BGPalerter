@@ -27,7 +27,6 @@ export default class WebSocket {
     declare openConnectionTimeout?: NodeJS.Timeout;
 
     constructor(host: string, options: WebSocketOptions) {
-
         this.pubsub = new PubSub();
         this.host = host;
         this.options = options;
@@ -65,7 +64,7 @@ export default class WebSocket {
         const nPings = 6;
         if (this.ws) {
             this._ping();
-            if (this.lastPingReceived! + (this.pingInterval * nPings) < new Date().getTime()) {
+            if (this.lastPingReceived! + this.pingInterval * nPings < new Date().getTime()) {
                 this._publishError(`The WebSocket client didn't receive ${nPings} pings. Disconnecting.`);
                 this.disconnect();
                 this.connect();
@@ -95,7 +94,7 @@ export default class WebSocket {
         this.ws = new _ws(url, this.options);
         this.setOpenTimeout(true);
 
-        this.ws.on("message", (data) => {
+        this.ws.on("message", data => {
             this._pingReceived();
             this.pubsub.publish("message", data);
         });
@@ -170,7 +169,8 @@ export default class WebSocket {
         }
         this.setOpenTimeout(false);
 
-        try { // If there is no ws, the first line throws and there is nothing to disconnect
+        try {
+            // If there is no ws, the first line throws and there is nothing to disconnect
             this.ws!.removeAllListeners("message");
             this.ws!.removeAllListeners("close");
             this.ws!.removeAllListeners("error");
@@ -190,7 +190,6 @@ export default class WebSocket {
             // Nobody cares
         }
     };
-
 
     on = (event: string, callback: (data: any) => void) => this.pubsub.subscribe(event, callback);
 }

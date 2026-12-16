@@ -8,7 +8,7 @@ declare module "batch-promises" {
 
 declare module "brembo" {
     // Values are serialized with toString(), null and undefined are skipped
-    type Value = { toString(): string } | null | undefined;
+    type Value = {toString(): string} | null | undefined;
 
     interface BuildOptions {
         path?: string | Value[];
@@ -46,7 +46,7 @@ declare module "fast-file-logger" {
         useUTC?: boolean;
         label?: string;
         levels?: string[];
-        format?: (item: { data: T, timestamp: string }) => string;
+        format?: (item: {data: T; timestamp: string}) => string;
     }
 
     export default class FileLogger<T = unknown> {
@@ -144,7 +144,11 @@ declare module "rpki-validator" {
         empty(): void;
         toArray(): RpkiValidator.Vrp[];
         getMetadata(): RpkiValidator.Metadata;
-        getExpiringElements(vrp: RpkiValidator.Vrp, expires: number, now: number): Promise<RpkiValidator.ExpiringElement[]>;
+        getExpiringElements(
+            vrp: RpkiValidator.Vrp,
+            expires: number,
+            now: number
+        ): Promise<RpkiValidator.ExpiringElement[]>;
     }
     export = RpkiValidator;
 }
@@ -166,7 +170,7 @@ declare module "syslog-client" {
     }
 
     const syslog: {
-        Transport: { Tcp: number, Udp: number };
+        Transport: {Tcp: number; Udp: number};
         createClient(target: string, options: syslog.ClientOptions): syslog.Client;
     };
     export = syslog;

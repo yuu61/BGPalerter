@@ -34,7 +34,8 @@ import fs from "fs";
 import path from "path";
 import type {Logger} from "../../types";
 
-const templateHijack = "${summary}\n\
+const templateHijack =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -53,7 +54,8 @@ See in BGPlay:        ${bgplay}\n\
 Top ${pathNumber} most used AS paths:\n\
 ${paths}";
 
-const templateNewPrefix = "${summary}\n\
+const templateNewPrefix =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -69,7 +71,8 @@ Last event:           ${latest} UTC\n\
 Detected by peers:    ${peers}\n\
 See in BGPlay:        ${bgplay}";
 
-const templatePath = "${summary}\n\
+const templatePath =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -84,7 +87,8 @@ ${paths}";
 
 const templateSoftwareUpdate = "${summary}";
 
-const templateVisibility = "${summary}\n\
+const templateVisibility =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -98,7 +102,8 @@ Last event:           ${latest} UTC\n\
 Detected by peers:    ${peers}\n\
 See in BGPlay:        ${bgplay}";
 
-const templateMisconfiguration = "${summary}\n\
+const templateMisconfiguration =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -111,7 +116,8 @@ Last event:           ${latest} UTC\n\
 Top ${pathNumber} most used AS paths:\n\
 ${paths}";
 
-const templateRPKI = "${summary}\n\
+const templateRPKI =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -121,7 +127,8 @@ When event started:   ${earliest} UTC\n\
 Last event:           ${latest} UTC\n\
 See:                  ${rpkiLink}";
 
-const templateRoa = "${summary}\n\
+const templateRoa =
+    "${summary}\n\
 \n\
 \n\
 DETAILS:\n\
@@ -130,11 +137,9 @@ Event type:           ${type}\n\
 When event started:   ${earliest} UTC\n\
 Last event:           ${latest} UTC";
 
-
 const defaultTemplate = "${summary}";
 
 export default class emailTemplates {
-
     declare indexedFiles: Record<string, string>;
 
     constructor(logger: Logger) {
@@ -180,28 +185,26 @@ export default class emailTemplates {
             fs.mkdirSync(directory, {recursive: true});
         }
 
-        templateFiles
-            .forEach(template => {
-                try {
-                    const file = path.resolve(directory, template.channel + ".txt");
+        templateFiles.forEach(template => {
+            try {
+                const file = path.resolve(directory, template.channel + ".txt");
 
-                    if (fs.existsSync(file)) {
-                        this.indexedFiles[template.channel] = fs.readFileSync(file, "utf8");
-                    } else {
-                        fs.writeFileSync(file, template.content);
-                        this.indexedFiles[template.channel] = template.content;
-                    }
-                } catch (error) {
-                    logger.log({
-                        level: "error",
-                        message: "Email template: " + error
-                    });
+                if (fs.existsSync(file)) {
+                    this.indexedFiles[template.channel] = fs.readFileSync(file, "utf8");
+                } else {
+                    fs.writeFileSync(file, template.content);
+                    this.indexedFiles[template.channel] = template.content;
                 }
-            });
+            } catch (error) {
+                logger.log({
+                    level: "error",
+                    message: "Email template: " + error
+                });
+            }
+        });
     }
 
     getTemplate = (channel: string) => {
         return this.indexedFiles[channel] || defaultTemplate;
     };
-
-};
+}

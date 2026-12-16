@@ -37,8 +37,11 @@ const downloads = {};
  * Downloads each URL only once. The tests generating a prefix list need always the same data, including a VRP list of more than 100 MB.
  */
 global.fetch = async function (url, options) {
-    downloads[url] ??= originalFetch(url, options)
-        .then(async response => ({ok: response.ok, status: response.status, body: await response.arrayBuffer()}));
+    downloads[url] ??= originalFetch(url, options).then(async response => ({
+        ok: response.ok,
+        status: response.status,
+        body: await response.arrayBuffer()
+    }));
 
     try {
         const {ok, status, body} = await downloads[url];

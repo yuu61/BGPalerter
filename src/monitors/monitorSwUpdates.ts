@@ -36,10 +36,9 @@ import type Input from "../inputs/input";
 import type {Alert, Env, Message, NonEmptyArray, SoftwareUpdate} from "../types";
 
 export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
-
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-    };
+    }
 
     override updateMonitoredResources = () => {
         // nothing
@@ -57,16 +56,16 @@ export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
 
     override monitor = (message: SoftwareUpdate) =>
         new Promise((resolve, reject) => {
-
-            this.publishAlert("software-update",
+            this.publishAlert(
+                "software-update",
                 "bgpalerter",
                 {
                     group: "default"
                 },
                 message,
-                {});
+                {}
+            );
 
             resolve(true);
         });
-
 }

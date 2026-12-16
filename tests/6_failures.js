@@ -44,7 +44,7 @@ global.EXTERNAL_DELAY_TEST = 200;
 
 const PubSub = require("../src/utils/pubSub").default;
 
-const getEnv = (config) => {
+const getEnv = config => {
     const errors = [];
 
     return {
@@ -71,7 +71,6 @@ const getEnv = (config) => {
 };
 
 describe("Failures", function () {
-
     it("the WebSocket server doesn't complete the handshake", async function () {
         const WebSocket = require("../src/utils/WebSocket").default;
         const webSocketServer = new WebSocketServer({noServer: true});
@@ -80,9 +79,9 @@ describe("Failures", function () {
 
         server.on("upgrade", (request, socket, head) => {
             attempts++;
-            if (attempts > 1) { // The first attempt doesn't receive any answer
-                webSocketServer.handleUpgrade(request, socket, head, () => {
-                });
+            if (attempts > 1) {
+                // The first attempt doesn't receive any answer
+                webSocketServer.handleUpgrade(request, socket, head, () => {});
             }
         });
         await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -103,14 +102,15 @@ describe("Failures", function () {
 
         client.disconnect();
         server.close();
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 
     it("the prefix list is not valid after a change", async function () {
         const InputYml = require("../src/inputs/inputYml").default;
 
         const writeList = (file, prefixes, asns) => {
-            const rules = prefixes.map(([prefix, asn]) => `${prefix}:\n  description: test\n  asn: ${asn}\n  ignoreMorespecifics: false\n`);
+            const rules = prefixes.map(
+                ([prefix, asn]) => `${prefix}:\n  description: test\n  asn: ${asn}\n  ignoreMorespecifics: false\n`
+            );
             const options = `options:\n  monitorASns:\n${asns.map(asn => `    ${asn}:\n      group: default\n`).join("")}`;
 
             fs.writeFileSync(volume + file, rules.join("") + options);
@@ -126,7 +126,10 @@ describe("Failures", function () {
 
         const getState = () => ({
             asns: input.getMonitoredASns().map(i => i?.asn.getValue()),
-            prefixes: input.getMonitoredPrefixes().map(i => i?.prefix).sort(),
+            prefixes: input
+                .getMonitoredPrefixes()
+                .map(i => i?.prefix)
+                .sort(),
             matches: input.getMoreSpecificMatches("192.0.2.0/25").map(i => i.asn.getValue())
         });
         const initialState = {
@@ -140,8 +143,19 @@ describe("Failures", function () {
 
         const wrongLists = [
             {prefixes: [["192.0.2.0/24", "abc"]], asns: [64496], error: "Not valid AS number"},
-            {prefixes: [["192.0.2.0/24", 64498]], asns: [64498, 64497], error: "Duplicate entry for monitored AS 64497"},
-            {prefixes: [["192.0.2.0/24", 64498], ["198.51.100.0/24", 64498]], asns: [64498], error: "Duplicate entry for 198.51.100.0/24"}
+            {
+                prefixes: [["192.0.2.0/24", 64498]],
+                asns: [64498, 64497],
+                error: "Duplicate entry for monitored AS 64497"
+            },
+            {
+                prefixes: [
+                    ["192.0.2.0/24", 64498],
+                    ["198.51.100.0/24", 64498]
+                ],
+                asns: [64498],
+                error: "Duplicate entry for 198.51.100.0/24"
+            }
         ];
 
         for (const {prefixes, asns, error} of wrongLists) {
@@ -161,7 +175,14 @@ describe("Failures", function () {
         });
 
         // The other files are watched too
-        writeList("b.yml", [["198.51.100.0/24", 64497], ["203.0.113.0/24", 64497]], [64499]);
+        writeList(
+            "b.yml",
+            [
+                ["198.51.100.0/24", 64497],
+                ["203.0.113.0/24", 64497]
+            ],
+            [64499]
+        );
         await eventually(() => expect(changes).to.equal(3));
         expect(getState()).to.deep.equal({
             asns: [64498, 64499],
@@ -174,11 +195,13 @@ describe("Failures", function () {
         writeList("b.yml", [["198.51.100.0/24", 64497]], [64497]);
         await new Promise(resolve => setTimeout(resolve, 1000));
         expect(changes).to.equal(3);
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 
     for (const [file, error] of [
-        ["reportEmail", "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."],
+        [
+            "reportEmail",
+            "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
+        ],
         ["reportWebex", "Webex is not enabled: no default group defined"],
         ["reportAlerta", "Alerta is not enabled: no default group defined"]
     ]) {
@@ -218,7 +241,7 @@ describe("Failures", function () {
 
         class NextMonitor extends Monitor {
             filter = () => true;
-            monitor = (message) => Promise.resolve(monitored.push(message));
+            monitor = message => Promise.resolve(monitored.push(message));
         }
 
         class WrongReport {
@@ -269,12 +292,16 @@ describe("Failures", function () {
         await new Promise(resolve => server.bind(0, "127.0.0.1", resolve));
 
         const env = getEnv();
-        const report = new ReportSyslog(["hijack", "software-update"], {
-            host: "127.0.0.1",
-            port: server.address().port,
-            transport: "udp",
-            templates: {hijack: "hijack template: ${summary}"}
-        }, env);
+        const report = new ReportSyslog(
+            ["hijack", "software-update"],
+            {
+                host: "127.0.0.1",
+                port: server.address().port,
+                transport: "udp",
+                templates: {hijack: "hijack template: ${summary}"}
+            },
+            env
+        );
         const getContent = message => ({message, data: [{matchedRule: {}, matchedMessage: {}}]});
 
         env.pubSub.publish("software-update", getContent("new version"));
@@ -290,8 +317,7 @@ describe("Failures", function () {
 
         report.client.close();
         server.close();
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 
     it("a report fails asynchronously", async function () {
         const pubSub = new PubSub();

@@ -76,7 +76,6 @@ export default class Report {
     declare axios: HttpClient;
 
     constructor(channels: string[], params: ReportParams, env: Env) {
-
         this.config = env.config;
         this.logger = env.logger;
         this.pubSub = env.pubSub;
@@ -92,30 +91,35 @@ export default class Report {
         this.axios = axiosEnrich(axios, `${env.clientId}/${env.version}`);
     }
 
-    getBGPlayLink = (prefix: string, start: number, end: number, instant: null = null, rrcs = [0, 1, 2, 5, 6, 7, 10, 11, 13, 14, 15, 16, 18, 20]) => {
+    getBGPlayLink = (
+        prefix: string,
+        start: number,
+        end: number,
+        instant: null = null,
+        rrcs = [0, 1, 2, 5, 6, 7, 10, 11, 13, 14, 15, 16, 18, 20]
+    ) => {
         const bgplayTimeOffset = 5 * 60; // 5 minutes
         return brembo.build("https://bgplay.massimocandela.com/", {
             path: [],
             params: {
-                "resource": prefix,
-                "ignoreReannouncements": true,
-                "starttime": moment(start).utc().unix() - bgplayTimeOffset,
-                "endtime": moment(end).utc().unix(),
-                "rrcs": rrcs.join(","),
-                "instant": null,
-                "type": "bgp"
-
+                resource: prefix,
+                ignoreReannouncements: true,
+                starttime: moment(start).utc().unix() - bgplayTimeOffset,
+                endtime: moment(end).utc().unix(),
+                rrcs: rrcs.join(","),
+                instant: null,
+                type: "bgp"
             }
         });
     };
 
     getRpkiLink = (prefix: string, asn: AS | number | number[] | null) => {
-        asn = asn && (asn as AS).getValue() || [];
-        asn = (Array.isArray(asn)) ? [] : [asn];
+        asn = (asn && (asn as AS).getValue()) || [];
+        asn = Array.isArray(asn) ? [] : [asn];
         return brembo.build("https://rpki.massimocandela.com/", {
             path: ["#", prefix].concat(asn as any),
             params: {
-                "sources": RpkiValidator.providers.join(",")
+                sources: RpkiValidator.providers.join(",")
             }
         });
     };
@@ -140,7 +144,8 @@ export default class Report {
             let pathsCount: Record<string, number> = {};
             let sortedPathIndex: [string, number][];
 
-            if (this.params.showPaths! > 0) { // False if undefined
+            if (this.params.showPaths! > 0) {
+                // False if undefined
                 content.data
                     .filter(i => i?.matchedMessage?.path?.length() > 1)
                     .map(i => JSON.stringify(i.matchedMessage.path.getValues().slice(channel === "path" ? 0 : 1)))
@@ -151,8 +156,7 @@ export default class Report {
                         pathsCount[path]!++;
                     });
 
-                sortedPathIndex = Object.keys(pathsCount)
-                    .map(key => [key, pathsCount[key]] as [string, number]);
+                sortedPathIndex = Object.keys(pathsCount).map(key => [key, pathsCount[key]] as [string, number]);
 
                 sortedPathIndex.sort((first, second) => second[1] - first[1]);
                 context.pathNumber = Math.min(this.params.showPaths!, sortedPathIndex.length);
@@ -246,8 +250,8 @@ export default class Report {
             }
 
             return context;
-
-        } catch (error) { // This MUST never happen. But if it happens we need to send a basic alert anyway and don't crash
+        } catch (error) {
+            // This MUST never happen. But if it happens we need to send a basic alert anyway and don't crash
             this.logger.log({
                 level: "error",
                 message: `It was not possible to generate a context: ${error}`
@@ -270,5 +274,4 @@ export default class Report {
     getUserGroup = (group: string | string[]): string | string[] | null => {
         throw new Error("The method getUserGroup must be implemented");
     };
-
 }

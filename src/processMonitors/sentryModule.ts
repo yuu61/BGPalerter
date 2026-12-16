@@ -38,15 +38,9 @@ export interface SentryModuleParams {
 }
 
 export default class SentryModule {
-
     constructor(connectors: ConnectorFactory, params: SentryModuleParams) {
-
         if (params.dsn) {
             Sentry.init({dsn: params.dsn});
         }
-
-    };
-
+    }
 }
-
-

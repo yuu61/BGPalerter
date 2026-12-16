@@ -18,7 +18,7 @@ export default class StorageFile extends Storage {
         } catch (error) {
             this.enabled = false;
         }
-    };
+    }
 
     override _set = (key: string, value: StoredItem): Promise<unknown> =>
         new Promise((resolve, reject) => {

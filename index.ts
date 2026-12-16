@@ -39,7 +39,8 @@ import {loadYaml} from "./src/utils/yaml";
 import os from "os";
 import {version} from "./package.json";
 
-interface CliOption { // At least one between short and long is required
+interface CliOption {
+    // At least one between short and long is required
     short?: string;
     long?: string;
     type: "boolean" | "string";
@@ -100,7 +101,12 @@ const commands: Record<CommandName, CliCommand> = {
             {short: "c", long: "config", type: "string", description: "Config file to load"},
             {short: "t", long: "test", type: "boolean", description: "Test the configuration with fake BGP updates"},
             {short: "M", long: "skip-memory-check", type: "boolean", description: "Skip memory check"},
-            {short: "d", long: "data-volume", type: "string", description: "A directory where configuration and data is persisted"},
+            {
+                short: "d",
+                long: "data-volume",
+                type: "string",
+                description: "A directory where configuration and data is persisted"
+            },
             {short: "E", type: "string"}
         ]
     },
@@ -114,16 +120,57 @@ const commands: Record<CommandName, CliCommand> = {
             {short: "a", long: "asn", type: "string", description: "AS number to monitor"},
             {short: "e", long: "exclude", type: "string", description: "Comma-separated list of prefixes to exclude"},
             {short: "p", long: "prefixes", type: "string", description: "Comma-separated list of prefixes to include"},
-            {short: "l", long: "prefixes-file", type: "string", description: "File containing the prefixes to include in the monitoring. One prefix for each line"},
+            {
+                short: "l",
+                long: "prefixes-file",
+                type: "string",
+                description: "File containing the prefixes to include in the monitoring. One prefix for each line"
+            },
             {short: "i", long: "ignore-delegated", type: "boolean", description: "Ignore delegated prefixes"},
-            {short: "s", long: "monitor-as", type: "string", description: "List of monitored ASes to be added for generic monitoring in options.monitorASns."},
-            {short: "m", long: "monitor-as-origin", type: "boolean", description: "Automatically generate list of monitored ASes (options.monitorASns) from prefix origins."},
-            {short: "g", long: "group", type: "string", description: "Define a user group for all the generated rules."},
-            {short: "A", long: "append", type: "boolean", description: "Append the new configuration to the previous one."},
+            {
+                short: "s",
+                long: "monitor-as",
+                type: "string",
+                description: "List of monitored ASes to be added for generic monitoring in options.monitorASns."
+            },
+            {
+                short: "m",
+                long: "monitor-as-origin",
+                type: "boolean",
+                description: "Automatically generate list of monitored ASes (options.monitorASns) from prefix origins."
+            },
+            {
+                short: "g",
+                long: "group",
+                type: "string",
+                description: "Define a user group for all the generated rules."
+            },
+            {
+                short: "A",
+                long: "append",
+                type: "boolean",
+                description: "Append the new configuration to the previous one."
+            },
             {short: "D", long: "debug", type: "boolean", description: "Provide verbose output for debugging"},
-            {short: "H", long: "historical", type: "boolean", description: "Use historical visibility data for generating prefix list (prefixes visible in the last week)."},
-            {short: "u", long: "upstreams", type: "boolean", description: "Detect a list of allowed upstream ASes and enable detection of new left-side ASes"},
-            {short: "n", long: "downstreams", type: "boolean", description: "Detect a list of allowed downstream ASes and enable detection of new right-side ASes."},
+            {
+                short: "H",
+                long: "historical",
+                type: "boolean",
+                description:
+                    "Use historical visibility data for generating prefix list (prefixes visible in the last week)."
+            },
+            {
+                short: "u",
+                long: "upstreams",
+                type: "boolean",
+                description: "Detect a list of allowed upstream ASes and enable detection of new left-side ASes"
+            },
+            {
+                short: "n",
+                long: "downstreams",
+                type: "boolean",
+                description: "Detect a list of allowed downstream ASes and enable detection of new right-side ASes."
+            },
             {long: "pf", type: "string"}
         ]
     }
@@ -179,7 +226,7 @@ const parseCli = (argv: string[]) => {
     const params = {} as CliParams & Record<string, unknown>;
     for (const {short, long, type} of spec.options) {
         const key = short || long!;
-        const value = (long && values[long] !== undefined) ? values[long] : values[short!];
+        const value = long && values[long] !== undefined ? values[long] : values[short!];
 
         if (type === "string" && value === true) {
             console.error(`${getHelp(command)}\n\nNot enough arguments following: ${key}`);
@@ -226,7 +273,10 @@ switch (command) {
         } else if (params.l) {
             const fs: typeof import("fs") = require("fs");
             if (fs.existsSync(params.l)) {
-                prefixes = fs.readFileSync(params.l, "utf8").split(/\r?\n/).filter(i => i && true);
+                prefixes = fs
+                    .readFileSync(params.l, "utf8")
+                    .split(/\r?\n/)
+                    .filter(i => i && true);
             } else {
                 throw new Error("The prefix list file (-l) is not readable");
             }
@@ -235,15 +285,15 @@ switch (command) {
         if (params.s && params.m) {
             throw new Error("You can specify -s or -m, not both");
         } else if (params.s) {
-            monitoredASes = (params.s) ? params.s.toString().split(",") : null!; // Never null, see the condition above
+            monitoredASes = params.s ? params.s.toString().split(",") : null!; // Never null, see the condition above
         } else if (params.m) {
             monitoredASes = true;
         }
 
-        const inputParameters: GeneratePrefixesParameters & { outputFile: string } = {
-            asnList: (params.a) ? params.a.toString().split(",") : null,
+        const inputParameters: GeneratePrefixesParameters & {outputFile: string} = {
+            asnList: params.a ? params.a.toString().split(",") : null,
             outputFile: params.o,
-            exclude: (params.e) ? params.e.toString().split(",") : null,
+            exclude: params.e ? params.e.toString().split(",") : null,
             excludeDelegated: params.i || false,
             prefixes,
             monitoredASes,
@@ -268,7 +318,7 @@ switch (command) {
                 fs.writeFileSync(params.o, yaml.dump(content));
                 process.exit(0);
             })
-            .catch((e) => {
+            .catch(e => {
                 console.log(`Something went wrong ${e}`);
                 process.exit(1);
             });
@@ -276,7 +326,6 @@ switch (command) {
         break;
 
     default: // Run monitor
-
         if (!params.M && os.totalmem() < 4294967296) {
             throw new Error("You need 4GB of RAM to run BGPalerter");
         }

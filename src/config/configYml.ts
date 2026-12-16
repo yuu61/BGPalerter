@@ -16,15 +16,16 @@ export default class ConfigYml extends Config {
 
     constructor(params?: unknown) {
         super(params);
-        this.configFile = global.EXTERNAL_CONFIG_FILE ||
-            ((global.EXTERNAL_VOLUME_DIRECTORY)
+        this.configFile =
+            global.EXTERNAL_CONFIG_FILE ||
+            (global.EXTERNAL_VOLUME_DIRECTORY
                 ? global.EXTERNAL_VOLUME_DIRECTORY + "config.yml"
                 : path.resolve(process.cwd(), "config.yml"));
 
         this.groupsFile = global.EXTERNAL_GROUP_FILE;
 
         console.log("Loaded config:", this.configFile);
-    };
+    }
 
     override save = (config: UserConfig): void => {
         try {
@@ -45,7 +46,9 @@ export default class ConfigYml extends Config {
 
                 return config;
             } catch (error) {
-                throw new Error("The file " + this.configFile + " is not valid yml: " + (error as Error).message.split(":")[0]);
+                throw new Error(
+                    "The file " + this.configFile + " is not valid yml: " + (error as Error).message.split(":")[0]
+                );
             }
         } else {
             console.log("Impossible to load config.yml. A default configuration file has been generated.");
@@ -67,9 +70,9 @@ export default class ConfigYml extends Config {
 
     _readUserGroupsFiles = (config: UserConfig) => {
         if (config.groupsFile) {
-            this.groupsFile = ((config.volume)
+            this.groupsFile = config.volume
                 ? config.volume + config.groupsFile
-                : path.resolve(process.cwd(), config.groupsFile));
+                : path.resolve(process.cwd(), config.groupsFile);
 
             const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
 
@@ -103,7 +106,6 @@ export default class ConfigYml extends Config {
 
             fs.watchFile(this.groupsFile, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._groupsFileWatcher); // 5007 is the default of Node.js
         }
-
     };
 
     stopWatching = () => {
@@ -112,5 +114,4 @@ export default class ConfigYml extends Config {
             this._groupsFileWatcher = null;
         }
     };
-
 }

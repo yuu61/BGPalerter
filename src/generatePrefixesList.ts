@@ -16,7 +16,7 @@ interface Neighbors {
 
 interface AnnouncedPrefix {
     prefix: string;
-    timelines: { starttime: string, endtime: string }[];
+    timelines: {starttime: string; endtime: string}[];
 }
 
 interface MoreSpecific {
@@ -105,7 +105,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             timeout: apiTimeout
         })
             .then(data => {
-                let neighbors: { asn: number, type: string }[] = [];
+                let neighbors: {asn: number; type: string}[] = [];
 
                 if (data.data && data.data.data && data.data.data.neighbours) {
                     const items = data.data.data.neighbours;
@@ -115,14 +115,19 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                             neighbors.push({asn: item.asn, type: item.type});
                         }
                     }
-
                 }
 
                 const uncertain = neighbors.filter(i => i.type === "uncertain");
                 const out = {
                     asn,
-                    upstreams: neighbors.filter(i => i.type === "left").concat(uncertain).map(i => i.asn),
-                    downstreams: neighbors.filter(i => i.type === "right").concat(uncertain).map(i => i.asn)
+                    upstreams: neighbors
+                        .filter(i => i.type === "left")
+                        .concat(uncertain)
+                        .map(i => i.asn),
+                    downstreams: neighbors
+                        .filter(i => i.type === "right")
+                        .concat(uncertain)
+                        .map(i => i.asn)
                 };
 
                 logger(`Detected upstreams for ${out.asn}: ${out.upstreams.join(", ")}`);
@@ -130,7 +135,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
 
                 return out;
             })
-            .catch((error) => {
+            .catch(error => {
                 logger(error);
                 logger(`RIPEstat asn-neighbours query failed: cannot retrieve information for ${asn}`);
             });
@@ -161,12 +166,12 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             .then(data => {
                 let asns: number[] = [];
                 if (data.data && data.data.data && data.data.data.asns) {
-                    asns = data.data.data.asns.map((i: { asn: number }) => i.asn);
+                    asns = data.data.data.asns.map((i: {asn: number}) => i.asn);
                 }
 
                 return asns;
             })
-            .catch((error) => {
+            .catch(error => {
                 logger(error);
                 logger(`RIPEstat prefix-overview query failed: cannot retrieve information for ${prefix}`);
             });
@@ -198,8 +203,8 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                 let prefixes: MoreSpecific[] = [];
                 if (data.data && data.data.data && data.data.data.prefixes) {
                     prefixes = data.data.data.prefixes
-                        .filter((i: { relationship: string }) => i.relationship === "Overlap - More Specific")
-                        .map((i: { origin_asn: string, asn_name: string, prefix: string }) => {
+                        .filter((i: {relationship: string}) => i.relationship === "Overlap - More Specific")
+                        .map((i: {origin_asn: string; asn_name: string; prefix: string}) => {
                             logger(`Detected more specific ${i.prefix}`);
 
                             return {
@@ -215,31 +220,36 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             .catch(() => {
                 logger(`RIPEstat related-prefixes query failed: cannot retrieve information for ${prefix}`);
             });
-
     };
 
-    const generateRule = (prefix: string, asn: string | null, ignoreMorespecifics: boolean, description: string | null, excludeDelegated?: boolean) =>
-        getMultipleOrigins(prefix)
-            .then(asns => {
+    const generateRule = (
+        prefix: string,
+        asn: string | null,
+        ignoreMorespecifics: boolean,
+        description: string | null,
+        excludeDelegated?: boolean
+    ) =>
+        getMultipleOrigins(prefix).then(asns => {
+            let origins = asn ? [parseInt(asn)] : [];
 
-                let origins = asn ? [parseInt(asn)] : [];
+            if (asns && Array.isArray(asns) && asns.length) {
+                origins = asns.map(i => parseInt(i as unknown as string));
+            } else {
+                logger(
+                    "RIPEstat is having issues in returning the origin ASes of some prefixes. The prefix.yml configuration may be incomplete."
+                );
+            }
 
-                if (asns && Array.isArray(asns) && asns.length) {
-                    origins = asns.map(i => parseInt(i as unknown as string));
-                } else {
-                    logger("RIPEstat is having issues in returning the origin ASes of some prefixes. The prefix.yml configuration may be incomplete.");
-                }
-
-                if (origins.length) {
-                    generateList[prefix] = generateList[prefix] || {
-                        description: description || "No description provided",
-                        asn: origins,
-                        ignoreMorespecifics: ignoreMorespecifics,
-                        ignore: excludeDelegated,
-                        group: group
-                    };
-                }
-            });
+            if (origins.length) {
+                generateList[prefix] = generateList[prefix] || {
+                    description: description || "No description provided",
+                    asn: origins,
+                    ignoreMorespecifics: ignoreMorespecifics,
+                    ignore: excludeDelegated,
+                    group: group
+                };
+            }
+        });
 
     const getAnnouncedPrefixes = (asn: string): Promise<string[]> => {
         const url = brembo.build("https://stat.ripe.net", {
@@ -266,24 +276,26 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
         })
             .then((data): AnnouncedPrefix[] => {
                 if (data.data && data.data.data && data.data.data.prefixes) {
-                    return data.data.data.prefixes
-                        .filter((item: AnnouncedPrefix) => {
-                            const latest = item.timelines
-                                .map(t => (t.endtime) ? new Date(t.endtime) : new Date())
-                                .sort((a, b) => (a as any) - (b as any))
-                                .pop();
+                    return data.data.data.prefixes.filter((item: AnnouncedPrefix) => {
+                        const latest = item.timelines
+                            .map(t => (t.endtime ? new Date(t.endtime) : new Date()))
+                            .sort((a, b) => (a as any) - (b as any))
+                            .pop();
 
-                            const validityPeriodDays = (historical) ?
-                                (3600 * 1000 * 24 * 7) : // 7 days
-                                (3600 * 1000 * 28); // 28 hours (1 day and 4 hours margin)
-                            return latest!.getTime() + validityPeriodDays > new Date().getTime();
-                        });
+                        const validityPeriodDays = historical
+                            ? 3600 * 1000 * 24 * 7
+                            : // 7 days
+                              3600 * 1000 * 28; // 28 hours (1 day and 4 hours margin)
+                        return latest!.getTime() + validityPeriodDays > new Date().getTime();
+                    });
                 }
                 return [];
             })
             .then(list => {
                 if (list.length === 0) {
-                    logger(`WARNING: no announced prefixes were detected for AS${asn}. If you are sure the AS provided is announcing at least one prefix, this could be an issue with the data source (RIPEstat). Try to run the generate command with the option -H.`);
+                    logger(
+                        `WARNING: no announced prefixes were detected for AS${asn}. If you are sure the AS provided is announcing at least one prefix, this could be an issue with the data source (RIPEstat). Try to run the generate command with the option -H.`
+                    );
                 }
 
                 return list;
@@ -292,10 +304,8 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             .then(list => {
                 return batchPromises(40, list, i => {
                     return generateRule(i.prefix, asn, false, null, false);
-                })
-                    .then(() => list.map(i => i.prefix));
+                }).then(() => list.map(i => i.prefix));
             });
-
     };
 
     const validatePrefix = (asn: number, prefix: string) => {
@@ -316,7 +326,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                     someNotValidatedPrefixes = true;
                 }
             })
-            .catch((error) => {
+            .catch(error => {
                 logger(`RPKI validation query failed: cannot retrieve information for ${prefix}`);
             });
     };
@@ -325,22 +335,21 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
         if (prefixes) {
             return batchPromises(40, prefixes, p => {
                 return generateRule(p, null, false, null, false);
-            })
-                .then(() => prefixes);
+            }).then(() => prefixes);
         } else {
             let prefixes: string[] = [];
-            return batchPromises(1, asnList!, asn => { // One between prefixes and asnList is always defined
+            return batchPromises(1, asnList!, asn => {
+                // One between prefixes and asnList is always defined
                 return getAnnouncedPrefixes(asn)
                     .catch(error => {
                         logger(`It was not possible to retrieve the announced prefixes of ${asn}. ${error}`);
                         return prefixes;
                     })
-                    .then(plist => prefixes = prefixes.concat(plist));
-            })
-                .then(() => {
-                    logger(`Total prefixes detected: ${prefixes.length}`);
-                    return prefixes;
-                });
+                    .then(plist => (prefixes = prefixes.concat(plist)));
+            }).then(() => {
+                logger(`Total prefixes detected: ${prefixes.length}`);
+                return prefixes;
+            });
         }
     };
 
@@ -354,35 +363,40 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                             return generateRule(item.prefix, item.asn, true, item.description, excludeDelegated);
                         });
                     })
-                    .catch((e) => {
+                    .catch(e => {
                         logger(`Cannot download more specific prefixes of ${prefix} ${e}`);
                     });
-            })
-                .catch((e) => {
-                    logger(`Cannot download more specific prefixes ${e}`);
-                });
+            }).catch(e => {
+                logger(`Cannot download more specific prefixes ${e}`);
+            });
         })
         .then(() => {
-            return rpki.getAvailableConnectors()
-                .then((connectors) => rpki.setConnector(connectors[0]!))
+            return rpki
+                .getAvailableConnectors()
+                .then(connectors => rpki.setConnector(connectors[0]!))
                 .catch(() => rpki.preCache());
         })
-        .then(() => { // Check
-            return Promise
-                .all(Object.keys(generateList).map(prefix => validatePrefix((generateList[prefix]!.asn as number[])[0]!, prefix)))
-                .catch((e) => {
-                    logger(`ROA check failed due to error ${e}`);
-                });
+        .then(() => {
+            // Check
+            return Promise.all(
+                Object.keys(generateList).map(prefix =>
+                    validatePrefix((generateList[prefix]!.asn as number[])[0]!, prefix)
+                )
+            ).catch(e => {
+                logger(`ROA check failed due to error ${e}`);
+            });
         })
-        .then(() => { // Add the options for monitorASns
+        .then(() => {
+            // Add the options for monitorASns
 
             const generateMonitoredAsObject = function (list: string[], asnNeighbors: (Neighbors | void)[]) {
                 generateList.options = generateList.options || {};
                 generateList.options.monitorASns = generateList.options.monitorASns || {};
                 for (let monitoredAs of list) {
                     logger(`Generating generic monitoring rule for AS${monitoredAs}`);
-                    const neighbors = asnNeighbors
-                        .filter(i => !!i && i.asn.toString() === monitoredAs.toString()) as Neighbors[];
+                    const neighbors = asnNeighbors.filter(
+                        i => !!i && i.asn.toString() === monitoredAs.toString()
+                    ) as Neighbors[];
                     generateList.options.monitorASns[monitoredAs] = {
                         group: group,
                         upstreams: upstreams && neighbors.length ? neighbors[0]!.upstreams : null,
@@ -399,18 +413,18 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             }
 
             if (asnList && Array.isArray(asnList) && asnList.length) {
-                return batchPromises(1, asnList, getNeighbors)
-                    .then(asnNeighbors => {
-                        generateMonitoredAsObject(createASesRules, asnNeighbors);
-                    });
+                return batchPromises(1, asnList, getNeighbors).then(asnNeighbors => {
+                    generateMonitoredAsObject(createASesRules, asnNeighbors);
+                });
             }
             // Otherwise nothing
             return undefined;
         })
         .then(() => {
-
             if (someNotValidatedPrefixes) {
-                logger("WARNING: the generated configuration is a snapshot of what is currently announced. Some of the prefixes don't have ROA objects associated. Please, verify the config file by hand!");
+                logger(
+                    "WARNING: the generated configuration is a snapshot of what is currently announced. Some of the prefixes don't have ROA objects associated. Please, verify the config file by hand!"
+                );
             }
         })
         .then(() => {
@@ -431,13 +445,15 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                 generateList.options.generate.prefixes = prefixes;
             }
 
-            return (append)
+            return append
                 ? getCurrentPrefixesList!() // Required by append
-                    .then(current => merge(current, generateList, {
-                        arrayMerge: (destinationArray, sourceArray) => {
-                            return [...new Set([...destinationArray, ...sourceArray])];
-                        }
-                    }))
+                      .then(current =>
+                          merge(current, generateList, {
+                              arrayMerge: (destinationArray, sourceArray) => {
+                                  return [...new Set([...destinationArray, ...sourceArray])];
+                              }
+                          })
+                      )
                 : generateList;
         });
 };

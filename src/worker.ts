@@ -73,7 +73,6 @@ export default class Worker {
 
             this.main();
             new Consumer(env, this.input);
-
         } else {
             if (cluster.isMaster) {
                 this.main(cluster.fork());
@@ -82,8 +81,7 @@ export default class Worker {
                 new Consumer(env, this.input);
             }
         }
-
-    };
+    }
 
     main = (worker?: ClusterWorker) => {
         const LossyBuffer = (require("./utils/lossyBuffer") as typeof import("./utils/lossyBuffer")).default;
@@ -108,7 +106,8 @@ export default class Worker {
         if (this.config.uptimeMonitor) {
             this.logger.log({
                 level: "error",
-                message: "The uptime monitor configuration changed. Please see the documentation https://github.com/nttgin/BGPalerter/blob/main/docs/process-monitors.md"
+                message:
+                    "The uptime monitor configuration changed. Please see the documentation https://github.com/nttgin/BGPalerter/blob/main/docs/process-monitors.md"
             });
         }
 
@@ -121,38 +120,36 @@ export default class Worker {
 
         const bufferCleaningInterval = 200;
         this.config.maxMessagesPerSecond = this.config.maxMessagesPerSecond || 6000;
-        const buffer = new LossyBuffer(parseInt(this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval) as unknown as string), bufferCleaningInterval, this.logger);
+        const buffer = new LossyBuffer(
+            parseInt((this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval)) as unknown as string),
+            bufferCleaningInterval,
+            this.logger
+        );
         connectorFactory.loadConnectors();
 
         for (const connector of connectorFactory.getConnectors()) {
-
-            connector.onMessage((message) => {
+            connector.onMessage(message => {
                 buffer.add({
                     connector: connector.name,
                     message
                 });
             });
             if (worker) {
-                buffer.onData((message) => {
+                buffer.onData(message => {
                     worker.send(message);
                 });
             } else {
-                buffer.onData((message) => {
+                buffer.onData(message => {
                     this.pubSub.publish("data", message);
                 });
             }
-
         }
 
-        return connectorFactory
-            .connectConnectors(this.input)
-            .catch(error => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        return connectorFactory.connectConnectors(this.input).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 }
-
-

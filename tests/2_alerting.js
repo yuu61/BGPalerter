@@ -49,26 +49,28 @@ const worker = require("../index");
 const pubSub = worker.pubSub;
 
 describe("Alerting", function () {
-
     it("visibility reporting", function (done) {
         const expectedData = {
             "165.254.225.0/24": {
                 id: "165.254.225.0/24",
                 origin: "withdrawal-detection",
                 affected: 15562,
-                message: "The prefix 165.254.225.0/24 (description 1) has been withdrawn. It is no longer visible from 4 peers"
+                message:
+                    "The prefix 165.254.225.0/24 (description 1) has been withdrawn. It is no longer visible from 4 peers"
             },
             "2a00:5884::/32": {
                 id: "2a00:5884::/32",
                 origin: "withdrawal-detection",
                 affected: "204092-45",
-                message: "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn. It is no longer visible from 4 peers"
+                message:
+                    "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn. It is no longer visible from 4 peers"
             },
             "2001:db8:123::/48": {
                 id: "2001:db8:123::/48",
                 origin: "withdrawal-detection",
                 affected: 65000,
-                message: "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn. It is no longer visible from 4 peers"
+                message:
+                    "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn. It is no longer visible from 4 peers"
             }
         };
 
@@ -83,15 +85,9 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
+                    expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
-
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -105,19 +101,18 @@ describe("Alerting", function () {
                 visibilityTestCompleted = true;
                 done(error);
             }
-
         });
         pubSub.publish("test-type", "visibility");
     }).timeout(asyncTimeout);
 
     it("newprefix reporting", function (done) {
-
         const expectedData = {
             "1234-175.254.205.0/25": {
                 id: "1234-175.254.205.0/25",
                 origin: "prefix-detection",
                 affected: 1234,
-                message: "A new prefix 175.254.205.0/25 is announced by AS1234. It is a more specific of 175.254.205.0/24 (include exclude test). Maybe you need to update your BGPalerter prefix list.",
+                message:
+                    "A new prefix 175.254.205.0/25 is announced by AS1234. It is a more specific of 175.254.205.0/24 (include exclude test). Maybe you need to update your BGPalerter prefix list.",
                 data: [
                     {
                         extra: {},
@@ -145,7 +140,8 @@ describe("Alerting", function () {
                 id: "1234-170.254.205.0/25",
                 origin: "prefix-detection",
                 affected: 1234,
-                message: "A new prefix 170.254.205.0/25 is announced by AS1234. It is a more specific of 170.254.205.0/24 (include exclude test). Maybe you need to update your BGPalerter prefix list.",
+                message:
+                    "A new prefix 170.254.205.0/25 is announced by AS1234. It is a more specific of 170.254.205.0/24 (include exclude test). Maybe you need to update your BGPalerter prefix list.",
                 data: [
                     {
                         extra: {},
@@ -169,38 +165,39 @@ describe("Alerting", function () {
                     }
                 ]
             },
-            "15562-165.254.255.0/25":
-                {
-                    id: "15562-165.254.255.0/25",
-                    origin: "prefix-detection",
-                    affected: 15562,
-                    message: "A new prefix 165.254.255.0/25 is announced by AS15562. It is a more specific of 165.254.255.0/24 (description 2). Maybe you need to update your BGPalerter prefix list.",
-                    data: [
-                        {
-                            extra: {},
-                            matchedRule: {
-                                prefix: "165.254.255.0/24",
-                                group: ["groupName"],
-                                description: "description 2",
-                                asn: [15562],
-                                ignoreMorespecifics: false
-                            },
-                            matchedMessage: {
-                                type: "announcement",
-                                prefix: "165.254.255.0/25",
-                                peer: "124.0.0.2",
-                                path: [1, 2, 3, 15562],
-                                originAS: [15562],
-                                nextHop: "124.0.0.2"
-                            }
+            "15562-165.254.255.0/25": {
+                id: "15562-165.254.255.0/25",
+                origin: "prefix-detection",
+                affected: 15562,
+                message:
+                    "A new prefix 165.254.255.0/25 is announced by AS15562. It is a more specific of 165.254.255.0/24 (description 2). Maybe you need to update your BGPalerter prefix list.",
+                data: [
+                    {
+                        extra: {},
+                        matchedRule: {
+                            prefix: "165.254.255.0/24",
+                            group: ["groupName"],
+                            description: "description 2",
+                            asn: [15562],
+                            ignoreMorespecifics: false
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "165.254.255.0/25",
+                            peer: "124.0.0.2",
+                            path: [1, 2, 3, 15562],
+                            originAS: [15562],
+                            nextHop: "124.0.0.2"
                         }
-                    ]
-                },
+                    }
+                ]
+            },
             "204092-2a00:5884:ffff::/48": {
                 id: "204092-2a00:5884:ffff::/48",
                 origin: "prefix-detection",
                 affected: "204092-45",
-                message: "A new prefix 2a00:5884:ffff::/48 is announced by AS204092. It is a more specific of 2a00:5884::/32 (alarig fix test). Maybe you need to update your BGPalerter prefix list.",
+                message:
+                    "A new prefix 2a00:5884:ffff::/48 is announced by AS204092. It is a more specific of 2a00:5884::/32 (alarig fix test). Maybe you need to update your BGPalerter prefix list.",
                 data: [
                     {
                         extra: {},
@@ -222,7 +219,6 @@ describe("Alerting", function () {
                     }
                 ]
             }
-
         };
 
         let newprefixTestCompleted = false;
@@ -236,14 +232,9 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
+                    expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -268,46 +259,46 @@ describe("Alerting", function () {
                 origin: "path-matching",
                 affected: "98.5.4.3/22",
                 message: "Matched test description2 on prefix 98.5.4.3/22 (including length violation) 1 times",
-                "data":
-                    [
-                        {
-
-                            "affected": "98.5.4.3/22",
-                            "matchedRule": {
-                                "prefix": "98.5.4.3/22",
-                                "group": ["default"],
-                                "ignore": false,
-                                "excludeMonitors": [],
-                                "includeMonitors": [],
-                                "description": "path matching test regex and maxLength",
-                                "asn": [2914],
-                                "ignoreMorespecifics": false,
-                                "path": [
-                                    {
-                                        "match": ".*2915$",
-                                        "maxLength": 4,
-                                        "matchDescription": "test description1"
-                                    }, {
-                                        "match": ".*2914$",
-                                        "maxLength": 3,
-                                        "matchDescription": "test description2"
-                                    }
-                                ]
-                            }, "matchedMessage": {
-                                "type": "announcement",
-                                "prefix": "98.5.4.3/22",
-                                "peer": "124.0.0.3",
-                                "path": [1, 2, 3, 4321, 5060, 2914],
-                                "originAS": [2914],
-                                "nextHop": "124.0.0.3",
-                                "aggregator": null
-                            },
-                            "extra": {
-                                "lengthViolation": true,
-                                "matchDescription": "test description2"
-                            }
+                data: [
+                    {
+                        affected: "98.5.4.3/22",
+                        matchedRule: {
+                            prefix: "98.5.4.3/22",
+                            group: ["default"],
+                            ignore: false,
+                            excludeMonitors: [],
+                            includeMonitors: [],
+                            description: "path matching test regex and maxLength",
+                            asn: [2914],
+                            ignoreMorespecifics: false,
+                            path: [
+                                {
+                                    match: ".*2915$",
+                                    maxLength: 4,
+                                    matchDescription: "test description1"
+                                },
+                                {
+                                    match: ".*2914$",
+                                    maxLength: 3,
+                                    matchDescription: "test description2"
+                                }
+                            ]
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "98.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [1, 2, 3, 4321, 5060, 2914],
+                            originAS: [2914],
+                            nextHop: "124.0.0.3",
+                            aggregator: null
+                        },
+                        extra: {
+                            lengthViolation: true,
+                            matchDescription: "test description2"
                         }
-                    ]
+                    }
+                ]
             },
 
             "99.5.4.3/22-0": {
@@ -317,34 +308,34 @@ describe("Alerting", function () {
                 message: "Matched test description on prefix 99.5.4.3/22 1 times",
                 data: [
                     {
-                        "affected": "99.5.4.3/22",
-                        "matchedRule": {
-                            "prefix": "99.5.4.3/22",
-                            "group": ["default"],
-                            "ignore": false,
-                            "excludeMonitors": [],
-                            "includeMonitors": [],
-                            "description": "path matching test regex and minLength",
-                            "asn": [2914],
-                            "ignoreMorespecifics": false,
-                            "path": {
-                                "match": ".*2914$",
-                                "minLength": 2,
-                                "matchDescription": "test description"
+                        affected: "99.5.4.3/22",
+                        matchedRule: {
+                            prefix: "99.5.4.3/22",
+                            group: ["default"],
+                            ignore: false,
+                            excludeMonitors: [],
+                            includeMonitors: [],
+                            description: "path matching test regex and minLength",
+                            asn: [2914],
+                            ignoreMorespecifics: false,
+                            path: {
+                                match: ".*2914$",
+                                minLength: 2,
+                                matchDescription: "test description"
                             }
                         },
-                        "matchedMessage": {
-                            "type": "announcement",
-                            "prefix": "99.5.4.3/22",
-                            "peer": "124.0.0.3",
-                            "path": [1, 2, 3, 4321, 5060, 2914],
-                            "originAS": [2914],
-                            "nextHop": "124.0.0.3",
-                            "aggregator": null
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "99.5.4.3/22",
+                            peer: "124.0.0.3",
+                            path: [1, 2, 3, 4321, 5060, 2914],
+                            originAS: [2914],
+                            nextHop: "124.0.0.3",
+                            aggregator: null
                         },
-                        "extra": {
-                            "lengthViolation": false,
-                            "matchDescription": "test description"
+                        extra: {
+                            lengthViolation: false,
+                            matchDescription: "test description"
                         }
                     }
                 ]
@@ -361,14 +352,9 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
+                    expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -384,29 +370,28 @@ describe("Alerting", function () {
             }
         });
         pubSub.publish("test-type", "path");
-
     }).timeout(asyncTimeout);
 
     it("asn monitoring reporting", function (done) {
-
         const expectedData = {
             "2914-2.2.2.3/22": {
                 id: "2914-2.2.2.3/22",
                 origin: "asn-monitor",
                 affected: 2914,
-                message: "AS2914 is announcing 2.2.2.3/22 but this prefix is not in the configured list of announced prefixes"
+                message:
+                    "AS2914 is announcing 2.2.2.3/22 but this prefix is not in the configured list of announced prefixes"
             },
             "2914-2001:db9:123::/49": {
                 id: "2914-2001:db9:123::/49",
                 origin: "asn-monitor",
                 affected: 2914,
-                message: "AS2914 is announcing 2001:db9:123::/49 but this prefix is not in the configured list of announced prefixes"
+                message:
+                    "AS2914 is announcing 2001:db9:123::/49 but this prefix is not in the configured list of announced prefixes"
             }
         };
 
         let misconfigurationTestCompleted = false;
         pubSub.subscribe("misconfiguration", (message, type) => {
-
             if (!misconfigurationTestCompleted) {
                 try {
                     message = JSON.parse(JSON.stringify(message));
@@ -415,11 +400,7 @@ describe("Alerting", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
                     expect(message).to.containSubset(expectedData[id]);
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -435,18 +416,17 @@ describe("Alerting", function () {
             }
         });
         pubSub.publish("test-type", "misconfiguration");
-
     }).timeout(asyncTimeout);
 
     // It waits for the VRP list: the tests above run during the download, while the fading test needs precise timing and must run after the list is processed
     it("hijack reporting", function (done) {
-
         const expectedData = {
             "15562-4-165.254.255.0/25": {
                 id: "15562-4-165.254.255.0/25",
                 origin: "basic-hijack-detection",
                 affected: 15562,
-                message: "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562",
+                message:
+                    "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562",
                 data: [
                     {
                         extra: {},
@@ -472,7 +452,8 @@ describe("Alerting", function () {
                 id: "208585-2a00:5884:ffff::/48",
                 origin: "basic-hijack-detection",
                 affected: "204092-45",
-                message: "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45",
+                message:
+                    "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45",
                 data: [
                     {
                         extra: {},
@@ -498,7 +479,8 @@ describe("Alerting", function () {
                 id: "15563-2a00:5884::/32",
                 origin: "basic-hijack-detection",
                 affected: "204092-45",
-                message: "The prefix 2a00:5884::/32 (alarig fix test) is announced by AS15563 instead of AS204092, and AS45",
+                message:
+                    "The prefix 2a00:5884::/32 (alarig fix test) is announced by AS15563 instead of AS204092, and AS45",
                 data: [
                     {
                         extra: {},
@@ -550,19 +532,21 @@ describe("Alerting", function () {
         });
 
         pubSub.publish("test-type", "hijack");
-
     }).timeout(asyncTimeout);
 
     it("fading alerting", function (done) {
         let notReceived = true;
 
-        setTimeout(() => {
-            if (notReceived) {
-                done();
-            } else {
-                done(new Error("Not received"));
-            }
-        }, worker.config.fadeOffSeconds * 2 * 1000); // The last message is sent after the fade-off period, see connectorTest
+        setTimeout(
+            () => {
+                if (notReceived) {
+                    done();
+                } else {
+                    done(new Error("Not received"));
+                }
+            },
+            worker.config.fadeOffSeconds * 2 * 1000
+        ); // The last message is sent after the fade-off period, see connectorTest
 
         pubSub.subscribe("visibility", function (message, type) {
             notReceived = false;
@@ -571,8 +555,8 @@ describe("Alerting", function () {
     }).timeout(asyncTimeout);
 
     it("pull API alerting", async function () {
-
-        await eventually(async () => { // This is the software update alert
+        await eventually(async () => {
+            // This is the software update alert
             const response = await axios({
                 url: "http://localhost:8011/alerts/8e402e65f393ba4812df5da0db7605e9",
                 responseType: "json",
@@ -581,20 +565,19 @@ describe("Alerting", function () {
 
             expect(response.data.data[0].hash).to.equal("8e402e65f393ba4812df5da0db7605e9");
         });
-
     }).timeout(asyncTimeout);
 });
 
 describe("Status storage", function () {
     it("alerts stored", async function () {
-
         const files = fs.readdirSync(cacheCloneDirectory);
 
         for (let f of files) {
             const fileClone = cacheCloneDirectory + f;
             const fileOriginal = volume + ".cache/" + f;
 
-            await eventually(() => { // The status is stored some time after the last alert of each monitor
+            await eventually(() => {
+                // The status is stored some time after the last alert of each monitor
                 expect(fs.existsSync(fileOriginal)).to.equal(true);
 
                 const clone = JSON.parse(fs.readFileSync(fileClone, "utf8")).value;
@@ -602,6 +585,5 @@ describe("Status storage", function () {
                 expect(original.sent).to.have.keys(Object.keys(clone.sent));
             });
         }
-
     }).timeout(asyncTimeout);
 });

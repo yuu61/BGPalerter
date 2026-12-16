@@ -41,21 +41,18 @@ global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
 global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
 
 describe("Uptime Monitor", function () {
-
     const worker = require("../index");
     const config = worker.config;
 
     it("uptime config", function () {
-        expect(config.processMonitors[0]).to
-            .containSubset({
-                params: {
-                    useStatusCodes: true
-                }
-            });
+        expect(config.processMonitors[0]).to.containSubset({
+            params: {
+                useStatusCodes: true
+            }
+        });
     });
 
     it("API format and header", function (done) {
-
         axios({
             method: "get",
             responseType: "json",
@@ -69,6 +66,5 @@ describe("Uptime Monitor", function () {
             .catch(error => {
                 console.log(error);
             });
-
     }).timeout(asyncTimeout);
 });

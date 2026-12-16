@@ -36,7 +36,7 @@
 module.exports = async function eventually(check, timeout = 18000) {
     const deadline = Date.now() + timeout;
 
-    for (; ;) {
+    for (;;) {
         try {
             return await check();
         } catch (error) {

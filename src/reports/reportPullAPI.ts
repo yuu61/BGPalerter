@@ -45,12 +45,11 @@ export interface ReportPullAPIParams extends ReportParams {
 }
 
 export default class ReportPullAPI extends Report {
-
     declare params: ReportPullAPIParams;
     declare name: string;
     declare maxAlertsAmount: number;
     declare lastQuery: number | null;
-    declare alerts: { group: string | string[], alert: AlertGroup }[];
+    declare alerts: {group: string | string[]; alert: AlertGroup}[];
 
     constructor(channels: string[], params: ReportPullAPIParams, env: Env) {
         super(channels, params, env);
@@ -64,32 +63,29 @@ export default class ReportPullAPI extends Report {
         let restDefault = env.config.rest || {port: params.port, host: params.host};
         const rest = new RestApi(restDefault);
 
-        rest.addUrl("/alerts", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
-        rest.addUrl("/alerts/:hash", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts/:hash", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
-        rest.addUrl("/alerts/groups/:group", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts/groups/:group", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
         this.alerts = [];
-    };
+    }
 
     respond = (req: Request, res: Response, next: NextFunction) => {
         (res as any).contentType = "json";
@@ -103,7 +99,7 @@ export default class ReportPullAPI extends Report {
         this.lastQuery = new Date().getTime();
     };
 
-    _getAlerts = ({hash, group}: { hash?: string, group?: string }) => {
+    _getAlerts = ({hash, group}: {hash?: string; group?: string}) => {
         let alerts: ReportPullAPI["alerts"];
 
         if (group) {
@@ -125,7 +121,7 @@ export default class ReportPullAPI extends Report {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
+            groups = groups.length ? [...new Set(groups)] : ["default"];
             content.hash = md5(content.id);
 
             for (let group of groups) {

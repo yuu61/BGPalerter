@@ -41,7 +41,6 @@ interface NeighborExtra {
 }
 
 export default class MonitorPathNeighbors extends Monitor<Announcement, NeighborExtra> {
-
     declare monitored: MonitoredAS[];
     declare thresholdMinPeers: number;
 
@@ -49,7 +48,7 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 0;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredASns();
@@ -86,24 +85,30 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
                         let side: NeighborExtra["side"] | null = null;
                         let id: number | string | null = null;
 
-                        if (left && (monitoredAs.upstreams !== undefined && !monitoredAs.upstreams?.includes(left))) {
+                        if (left && monitoredAs.upstreams !== undefined && !monitoredAs.upstreams?.includes(left)) {
                             side = "upstream";
                             id = left.getId();
                             match = true;
                         }
 
-                        if (right && (monitoredAs.downstreams !== undefined && !monitoredAs.downstreams?.includes(right))) {
+                        if (
+                            right &&
+                            monitoredAs.downstreams !== undefined &&
+                            !monitoredAs.downstreams?.includes(right)
+                        ) {
                             side = "downstream";
                             id = right.getId();
                             match = true;
                         }
 
                         if (match) {
-                            this.publishAlert([monitoredAs.asn.getId(), id].join("-"),
+                            this.publishAlert(
+                                [monitoredAs.asn.getId(), id].join("-"),
                                 monitoredAs.asn.getId(),
                                 monitoredAs,
                                 message,
-                                {side, neighbor: id} as NeighborExtra); // Both are set when there is a match
+                                {side, neighbor: id} as NeighborExtra
+                            ); // Both are set when there is a match
                         }
                     }
                 }
@@ -111,5 +116,4 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
 
             resolve(true);
         });
-
 }

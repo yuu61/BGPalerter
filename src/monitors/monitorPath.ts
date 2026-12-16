@@ -41,14 +41,13 @@ interface PathExtra {
 }
 
 export default class MonitorPath extends Monitor<Announcement, PathExtra> {
-
     declare thresholdMinPeers: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 1;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
@@ -63,7 +62,7 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const lengthViolation = (alerts.some(i => i.extra.lengthViolation)) ? "(including length violation) " : "";
+            const lengthViolation = alerts.some(i => i.extra.lengthViolation) ? "(including length violation) " : "";
             return `Matched ${alerts[0].extra.matchDescription} on prefix ${alerts[0].matchedMessage.prefix} ${lengthViolation}${alerts.length} times`;
         }
 
@@ -79,14 +78,14 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
         let correctLength = true;
 
         if (pathRule.match) {
-            expMatch = (new RegExp(pathRule.match)).test(pathString);
+            expMatch = new RegExp(pathRule.match).test(pathString);
             if (!expMatch) {
                 return;
             }
         }
 
         if (pathRule.notMatch) {
-            expNotMatch = !(new RegExp(pathRule.notMatch)).test(pathString);
+            expNotMatch = !new RegExp(pathRule.notMatch).test(pathString);
             if (!expNotMatch) {
                 return;
             }
@@ -100,28 +99,23 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
             correctLength = false;
         }
 
-        if (expMatch && expNotMatch &&
-            ((!pathRule.maxLength && !pathRule.maxLength) || !correctLength)) {
-
-            this.publishAlert(`${messagePrefix}-${index}`,
-                matchedRule.prefix,
-                matchedRule,
-                message,
-                {
-                    lengthViolation: !correctLength,
-                    matchDescription: pathRule.matchDescription
-                });
+        if (expMatch && expNotMatch && ((!pathRule.maxLength && !pathRule.maxLength) || !correctLength)) {
+            this.publishAlert(`${messagePrefix}-${index}`, matchedRule.prefix, matchedRule, message, {
+                lengthViolation: !correctLength,
+                matchDescription: pathRule.matchDescription
+            });
         }
     };
 
     override monitor = (message: Announcement) => {
-
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
         for (let matchedRule of matchedRules) {
             if (!matchedRule.ignore && matchedRule.path) {
-                const pathRules = ((matchedRule.path as PathRule[]).length) ? matchedRule.path as PathRule[] : [matchedRule.path as PathRule];
+                const pathRules = (matchedRule.path as PathRule[]).length
+                    ? (matchedRule.path as PathRule[])
+                    : [matchedRule.path as PathRule];
 
                 pathRules.map((pathRule, position) => this.pathRuleCheck(pathRule, position, message, matchedRule));
             }
@@ -129,5 +123,4 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
 
         return Promise.resolve(true);
     };
-
 }

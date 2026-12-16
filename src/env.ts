@@ -41,7 +41,7 @@ import Config from "./config/config";
 import {v4 as uuidv4} from "uuid";
 import type {Env, LoadedConfig, LogEntry, Logger} from "./types";
 
-const configConnector = new (global.EXTERNAL_CONFIG_CONNECTOR || ConfigYml);
+const configConnector = new (global.EXTERNAL_CONFIG_CONNECTOR || ConfigYml)();
 const vector = {
     version: global.EXTERNAL_VERSION_FOR_TEST || version,
     clientId: Buffer.from("bnR0LWJncGFsZXJ0ZXI=", "base64").toString("ascii")
@@ -50,22 +50,26 @@ const vector = {
 const config = configConnector.retrieve();
 
 if (global.DRY_RUN) {
-    config.connectors = [{
-        file: "connectorTest",
-        name: "tes",
-        params: {
-            testType: "hijack"
+    config.connectors = [
+        {
+            file: "connectorTest",
+            name: "tes",
+            params: {
+                testType: "hijack"
+            }
         }
-    }];
-    config.monitors = [{
-        file: "monitorPassthrough",
-        channel: "hijack",
-        name: "monitor-passthrough",
-        params: {
-            showPaths: 0,
-            thresholdMinPeers: 0
+    ];
+    config.monitors = [
+        {
+            file: "monitorPassthrough",
+            channel: "hijack",
+            name: "monitor-passthrough",
+            params: {
+                showPaths: 0,
+                thresholdMinPeers: 0
+            }
         }
-    }];
+    ];
 }
 
 config.volume = config.volume || global.EXTERNAL_VOLUME_DIRECTORY || "";
@@ -81,7 +85,9 @@ if (config.volume && config.volume.length) {
 }
 
 if (!config.configVersion || config.configVersion < Config.configVersion) {
-    console.log("Your config.yml file is old. It works, but it may not support all the new features. Update your config file or generate a new one (e.g., rename the file into config.yml.bak, run BGPalerter and proceed with the auto configuration, apply to the new config.yml the personalizations you did in config.yml.bak.");
+    console.log(
+        "Your config.yml file is old. It works, but it may not support all the new features. Update your config file or generate a new one (e.g., rename the file into config.yml.bak, run BGPalerter and proceed with the auto configuration, apply to the new config.yml the personalizations you did in config.yml.bak."
+    );
 }
 
 const loggingDirectory = config.volume + config.logging.directory;
@@ -127,43 +133,38 @@ const loggerTransports = {
 };
 
 const wlogger: Logger = {
-    log:
-        function (data: LogEntry) {
-            return loggerTransports[data.level].log(data);
-        }
+    log: function (data: LogEntry) {
+        return loggerTransports[data.level].log(data);
+    }
 };
 
-config.monitors = (config.monitors || []);
+config.monitors = config.monitors || [];
 config.monitors.push({
     file: "monitorSwUpdates",
     channel: "software-update",
     name: "software-update"
 });
 
+(config as unknown as LoadedConfig).monitors = config.monitors.map(item => {
+    return {
+        class: require(item.external ? item.file : "./monitors/" + item.file).default,
+        channel: item.channel,
+        name: item.name,
+        params: item.params
+    };
+});
 
-(config as unknown as LoadedConfig).monitors = config.monitors
-    .map(item => {
-        return {
-            class: require(item.external ? item.file : "./monitors/" + item.file).default,
-            channel: item.channel,
-            name: item.name,
-            params: item.params
-        };
-    });
+(config as unknown as LoadedConfig).reports = (config.reports || []).map(item => {
+    return {
+        file: item.file,
+        class: require(item.external ? item.file : "./reports/" + item.file).default,
+        channels: item.channels,
+        params: item.params
+    };
+});
 
-(config as unknown as LoadedConfig).reports = (config.reports || [])
-    .map(item => {
-
-        return {
-            file: item.file,
-            class: require(item.external ? item.file : "./reports/" + item.file).default,
-            channels: item.channels,
-            params: item.params
-        };
-
-    });
-
-if (!config.reports.some(report => report.channels.includes("software-update"))) { // Check if software-update channel is declared
+if (!config.reports.some(report => report.channels.includes("software-update"))) {
+    // Check if software-update channel is declared
     config.reports.forEach(report => report.channels.push("software-update")); // If not, declare it everywhere
 }
 
@@ -178,20 +179,17 @@ if ([...new Set(config.connectors)].length !== config.connectors.length) {
     throw new Error("Connectors names MUST be unique");
 }
 
-(config as unknown as LoadedConfig).connectors = config.connectors
-    .map((item, index) => {
+(config as unknown as LoadedConfig).connectors = config.connectors.map((item, index) => {
+    if (item.name.length !== 3) {
+        throw new Error("Connectors names MUST be exactly 3 letters");
+    }
 
-        if (item.name.length !== 3) {
-            throw new Error("Connectors names MUST be exactly 3 letters");
-        }
-
-        return {
-            class: require(item.external ? item.file : "./connectors/" + item.file).default,
-            params: item.params,
-            name: item.name
-        };
-
-    });
+    return {
+        class: require(item.external ? item.file : "./connectors/" + item.file).default,
+        params: item.params,
+        name: item.name
+    };
+});
 
 if (config.httpProxy) {
     throw new Error("httpProxy configuration no longer supported");

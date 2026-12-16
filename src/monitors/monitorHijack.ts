@@ -39,14 +39,13 @@ import type {RpkiResult} from "../utils/rpkiUtils";
 import type {Alert, Announcement, Env, MatchedRule, Message, MonitoredPrefix, NonEmptyArray} from "../types";
 
 export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
-
     declare thresholdMinPeers: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 2;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
@@ -64,10 +63,10 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
             const message = alerts[0].matchedMessage;
             const asnText = matchedRule.asn;
 
-            return (ipUtils._isEqualPrefix(message.prefix, matchedRule.prefix)) ?
-                `The prefix ${matchedRule.prefix} (${matchedRule.description}) is announced by ${message.originAS} instead of ${asnText}` :
-                `A new prefix ${message.prefix} is announced by ${message.originAS}. ` +
-                `It should be instead ${matchedRule.prefix} (${matchedRule.description}) announced by ${asnText}`;
+            return ipUtils._isEqualPrefix(message.prefix, matchedRule.prefix)
+                ? `The prefix ${matchedRule.prefix} (${matchedRule.description}) is announced by ${message.originAS} instead of ${asnText}`
+                : `A new prefix ${message.prefix} is announced by ${message.originAS}. ` +
+                      `It should be instead ${matchedRule.prefix} (${matchedRule.description}) announced by ${asnText}`;
         }
 
         return false;
@@ -79,11 +78,13 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         if (!result.valid) {
-            this.publishAlert(message.originAS.getId() + "-" + message.prefix,
+            this.publishAlert(
+                message.originAS.getId() + "-" + message.prefix,
                 (matchedRule.asn as AS).getId(),
                 matchedRule,
                 message,
-                {...result});
+                {...result}
+            );
         }
     };
 
@@ -99,5 +100,4 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
         return Promise.resolve(true);
     };
-
 }

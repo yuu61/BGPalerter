@@ -34,11 +34,19 @@ import ipUtils from "ip-sub";
 import inquirer from "inquirer";
 import generatePrefixes from "../generatePrefixesList";
 import LongestPrefixMatch from "longest-prefix-match";
-import type {Env, GeneratePrefixesParameters, LoadedConfig, Logger, MonitoredAS, MonitoredPrefix, PrefixList, PrefixRule} from "../types";
+import type {
+    Env,
+    GeneratePrefixesParameters,
+    LoadedConfig,
+    Logger,
+    MonitoredAS,
+    MonitoredPrefix,
+    PrefixList,
+    PrefixRule
+} from "../types";
 import type Storage from "../utils/storage";
 
 export default class Input {
-
     declare prefixes: MonitoredPrefix[];
     declare asns: MonitoredAS[];
     declare config: LoadedConfig;
@@ -72,7 +80,7 @@ export default class Input {
                     process.exit(1);
                 });
         }, 200);
-    };
+    }
 
     _isAlreadyContained = (prefix: string, lessSpecifics: MonitoredPrefix[]) => {
         let p1af: 4 | 6, p1b: string;
@@ -120,7 +128,6 @@ export default class Input {
     };
 
     getMonitoredLessSpecifics = (): MonitoredPrefix[] => {
-
         if (!this.prefixes.length) {
             return [];
         }
@@ -155,15 +162,13 @@ export default class Input {
         throw new Error("The method getMonitoredPrefixes MUST be implemented");
     };
 
-
     _filterIgnoreMorespecifics = (i: MonitoredPrefix, prefix: string, includeIgnoredMorespecifics: boolean) => {
-        return includeIgnoredMorespecifics
-            || !i.ignoreMorespecifics
-            || ipUtils._isEqualPrefix(i.prefix, prefix); // last piece says "or it is not a more specific"
+        return includeIgnoredMorespecifics || !i.ignoreMorespecifics || ipUtils._isEqualPrefix(i.prefix, prefix); // last piece says "or it is not a more specific"
     };
 
     getMoreSpecificMatches = (prefix: string, includeIgnoredMorespecifics = false): MonitoredPrefix[] => {
-        return this.index.getMatch(prefix, false)
+        return this.index
+            .getMatch(prefix, false)
             .filter(i => this._filterIgnoreMorespecifics(i, prefix, includeIgnoredMorespecifics))
             .map(i => ({...i}));
     };
@@ -185,14 +190,15 @@ export default class Input {
     };
 
     generate = () => {
-        return inquirer.prompt([
-            {
-                type: "confirm",
-                name: "continue",
-                message: "The file prefixes.yml cannot be loaded. Do you want to auto-configure BGPalerter?",
-                default: true
-            }
-        ])
+        return inquirer
+            .prompt([
+                {
+                    type: "confirm",
+                    name: "continue",
+                    message: "The file prefixes.yml cannot be loaded. Do you want to auto-configure BGPalerter?",
+                    default: true
+                }
+            ])
             .then(answer => {
                 if (!answer.continue) {
                     throw new Error("Nothing to monitor.");
@@ -290,20 +296,26 @@ export default class Input {
 
                 return generatePrefixes(inputParameters)
                     .then(newPrefixList => {
-
                         newPrefixList.options!.monitorASns = oldPrefixList.options!.monitorASns;
 
-                        if (Object.keys(newPrefixList).length <= (Object.keys(oldPrefixList).length / 100) * this.prefixListDiffFailThreshold) {
+                        if (
+                            Object.keys(newPrefixList).length <=
+                            (Object.keys(oldPrefixList).length / 100) * this.prefixListDiffFailThreshold
+                        ) {
                             throw new Error("Prefix list generation failed.");
                         }
 
                         const newPrefixesNotMergeable: string[] = [];
-                        const uniquePrefixes = [...new Set(Object.keys(oldPrefixList).concat(Object.keys(newPrefixList)))]
-                            .filter(prefix => ipUtils.isValidPrefix(prefix));
-                        const asns = [...new Set(Object
-                            .values(oldPrefixList)
-                            .map(i => (i as PrefixRule).asn)
-                            .concat(Object.keys((oldPrefixList.options || {}).monitorASns || {})))];
+                        const uniquePrefixes = [
+                            ...new Set(Object.keys(oldPrefixList).concat(Object.keys(newPrefixList)))
+                        ].filter(prefix => ipUtils.isValidPrefix(prefix));
+                        const asns = [
+                            ...new Set(
+                                Object.values(oldPrefixList)
+                                    .map(i => (i as PrefixRule).asn)
+                                    .concat(Object.keys((oldPrefixList.options || {}).monitorASns || {}))
+                            )
+                        ];
 
                         for (let prefix of uniquePrefixes) {
                             const oldPrefix = oldPrefixList[prefix];
@@ -359,7 +371,8 @@ export default class Input {
     };
 
     setReGeneratePrefixList = () => {
-        if (this.config.generatePrefixListEveryDays! >= 1) { // False if undefined
+        if (this.config.generatePrefixListEveryDays! >= 1) {
+            // False if undefined
             const refreshTimer = Math.ceil(this.config.generatePrefixListEveryDays!) * 24 * 3600 * 1000;
             if (this.regeneratePrefixListTimer) {
                 clearTimeout(this.regeneratePrefixListTimer);
@@ -367,5 +380,4 @@ export default class Input {
             this.regeneratePrefixListTimer = setTimeout(this._reGeneratePrefixList, refreshTimer);
         }
     };
-
 }

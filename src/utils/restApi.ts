@@ -14,7 +14,6 @@ export default class RestApi {
     declare _serverPromise: Promise<void> | null;
 
     constructor(params: RestConfig) {
-
         this.params = params;
         this.port = this.params.port || 8011;
         this.host = this.params.host || null;
@@ -35,7 +34,8 @@ export default class RestApi {
                 try {
                     if (this.port) {
                         this.server = express();
-                        this.server.listen(this.port, (this.host || undefined) as string, () => { // Without host, it listens on all the addresses
+                        this.server.listen(this.port, (this.host || undefined) as string, () => {
+                            // Without host, it listens on all the addresses
                             this.enabled = true;
                             resolve();
                         });
@@ -58,10 +58,9 @@ export default class RestApi {
             return Promise.reject("The URL for the REST API already exists and cannot be replaced");
         } else {
             this.urls[url] = callback;
-            return this._startServer()
-                .then(() => {
-                    this.server!.get(url, this.urls[url]!);
-                });
+            return this._startServer().then(() => {
+                this.server!.get(url, this.urls[url]!);
+            });
         }
     };
 }

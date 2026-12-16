@@ -69,6 +69,5 @@ describe("Reports 2", function () {
             res.status(200).end();
         });
         server.listen(8090);
-
     }).timeout(asyncTimeout);
 });

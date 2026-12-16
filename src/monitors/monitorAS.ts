@@ -40,7 +40,6 @@ export interface MonitorASParams extends MonitorParams {
 }
 
 export default class MonitorAS extends Monitor<Announcement> {
-
     declare params: MonitorASParams;
     declare thresholdMinPeers: number;
     declare skipPrefixMatch: boolean;
@@ -50,7 +49,7 @@ export default class MonitorAS extends Monitor<Announcement> {
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
         this.skipPrefixMatch = !!params?.skipPrefixMatch;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         // nothing
@@ -65,12 +64,14 @@ export default class MonitorAS extends Monitor<Announcement> {
         const matchPerPrefix: Record<string, string[]> = {};
         const prefixesOut: string[] = [];
 
-        for (let m of matchedMessages) { // Get the number of peers that triggered the alert for each prefix
+        for (let m of matchedMessages) {
+            // Get the number of peers that triggered the alert for each prefix
             matchPerPrefix[m.prefix] = matchPerPrefix[m.prefix] || [];
             matchPerPrefix[m.prefix]!.push(m.peer);
         }
 
-        for (let p in matchPerPrefix) { // Check if any of the prefixes went above the thresholdMinPeers
+        for (let p in matchPerPrefix) {
+            // Check if any of the prefixes went above the thresholdMinPeers
             const peers = [...new Set(matchPerPrefix[p])];
             if (peers.length >= this.thresholdMinPeers) {
                 prefixesOut.push(p);
@@ -88,13 +89,11 @@ export default class MonitorAS extends Monitor<Announcement> {
 
     override monitor = (message: Announcement) =>
         new Promise((resolve, reject) => {
-
             const messageOrigin = message.originAS;
             const messagePrefix = message.prefix;
             const matchedASRule = this.getMonitoredAsMatch(messageOrigin);
 
             if (matchedASRule) {
-
                 const matchedPrefixRules = this.getMoreSpecificMatches(messagePrefix, true, false);
 
                 if (this.skipPrefixMatch) {
@@ -103,28 +102,29 @@ export default class MonitorAS extends Monitor<Announcement> {
 
                     for (let g of goodMatches) {
                         if (!skipMatches.includes(g)) {
-                            this.publishAlert(messageOrigin.getId().toString() + "-" + messagePrefix,
+                            this.publishAlert(
+                                messageOrigin.getId().toString() + "-" + messagePrefix,
                                 messageOrigin.getId(),
                                 {
                                     ...matchedASRule,
                                     group: [g]
                                 },
                                 message,
-                                {});
+                                {}
+                            );
                         }
                     }
-
                 } else if (!matchedPrefixRules.length) {
-
-                    this.publishAlert(messageOrigin.getId().toString() + "-" + messagePrefix,
+                    this.publishAlert(
+                        messageOrigin.getId().toString() + "-" + messagePrefix,
                         messageOrigin.getId(),
                         matchedASRule,
                         message,
-                        {});
+                        {}
+                    );
                 }
             }
 
             resolve(true);
         });
-
 }

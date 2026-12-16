@@ -43,7 +43,6 @@ chai.use(chaiSubset);
 global.EXTERNAL_CONFIG_FILE = "tests/generate_tests/config.test.yml";
 
 describe("Prefix List", function () {
-
     it("generate file - default group - exclude 1 prefix", function (done) {
         const asns = ["3333"];
         const outputFile = "tests/generate_tests/prefixes.yml";

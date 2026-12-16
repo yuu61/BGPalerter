@@ -50,7 +50,6 @@ interface Filters {
 }
 
 export default class Connector {
-
     declare version: string;
     declare config: LoadedConfig;
     declare logger: Logger;
@@ -89,17 +88,24 @@ export default class Connector {
         if (blacklistSources) {
             const filters: Filters = {
                 asns: blacklistSources.filter(i => Number.isInteger(i)) as number[],
-                prefixes: (blacklistSources as string[]).filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i)).map(i => ipUtils.toPrefix(i))
+                prefixes: (blacklistSources as string[])
+                    .filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i))
+                    .map(i => ipUtils.toPrefix(i))
             };
 
             const generateCallback = (filters: Filters, callback: MessageCallback): MessageCallback => {
-                return (message) => {
+                return message => {
                     const {data} = message;
 
                     if (data && (data.peerAS || data.peer)) {
                         const messagePeer = ipUtils.toPrefix(data.peer);
-                        if (!filters.prefixes.some(prefix => ipUtils.isEqualPrefix(prefix, messagePeer) || ipUtils.isSubnet(prefix, messagePeer))
-                            && !filters.asns.includes(data.peerAS)) {
+                        if (
+                            !filters.prefixes.some(
+                                prefix =>
+                                    ipUtils.isEqualPrefix(prefix, messagePeer) || ipUtils.isSubnet(prefix, messagePeer)
+                            ) &&
+                            !filters.asns.includes(data.peerAS)
+                        ) {
                             return callback(message);
                         }
                     } else {

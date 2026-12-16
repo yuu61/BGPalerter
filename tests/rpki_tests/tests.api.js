@@ -47,18 +47,15 @@ global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.api.yml";
 const worker = require("../../index");
 const pubSub = worker.pubSub;
 
-
 describe("RPKI monitoring api", function () {
-
     it("api connector", function (done) {
-
         const expectedData = {
-
             "a103_21_244_0_24-13335-false": {
                 id: "a103_21_244_0_24-13335-false",
                 origin: "rpki-monitor",
                 affected: "103.21.244.0/24",
-                message: "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
+                message:
+                    "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
             },
 
             "a8_8_8_8_22-2914-null": {
@@ -80,14 +77,9 @@ describe("RPKI monitoring api", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
+                    expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -105,5 +97,4 @@ describe("RPKI monitoring api", function () {
         pubSub.publish("test-type", "rpki");
         started = true;
     }).timeout(asyncTimeout);
-
 });

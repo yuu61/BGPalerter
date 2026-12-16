@@ -45,7 +45,6 @@ export interface ReportSyslogParams extends ReportParams {
 }
 
 export default class ReportSyslog extends Report {
-
     declare params: ReportSyslogParams;
     declare client: Client | null;
     declare connected: boolean;
@@ -61,7 +60,7 @@ export default class ReportSyslog extends Report {
         this.host = params.host;
         this.options = {
             syslogHostname: os.hostname(),
-            transport: (params.transport === "tcp") ? syslog.Transport.Tcp : syslog.Transport.Udp,
+            transport: params.transport === "tcp" ? syslog.Transport.Tcp : syslog.Transport.Udp,
             port: params.port
         };
     }
@@ -135,5 +134,4 @@ export default class ReportSyslog extends Report {
                 });
             });
     };
-
 }

@@ -38,7 +38,19 @@ import type RpkiUtils from "../utils/rpkiUtils";
 import type Storage from "../utils/storage";
 import type Input from "../inputs/input";
 import type {AS} from "../model";
-import type {Alert, AlertGroup, BgpMessage, Env, LoadedConfig, Logger, MatchedRule, Message, MonitoredAS, MonitoredPrefix, NonEmptyArray} from "../types";
+import type {
+    Alert,
+    AlertGroup,
+    BgpMessage,
+    Env,
+    LoadedConfig,
+    Logger,
+    MatchedRule,
+    Message,
+    MonitoredAS,
+    MonitoredPrefix,
+    NonEmptyArray
+} from "../types";
 
 export interface MonitorParams {
     thresholdMinPeers?: number;
@@ -62,7 +74,6 @@ interface GetMoreSpecificMatches {
 
 // M is the type of the messages accepted by the filter method, E is the extra information attached to the alerts
 export default class Monitor<M = any, E = any> {
-
     declare config: LoadedConfig;
     declare pubSub: PubSub;
     declare logger: Logger;
@@ -108,7 +119,8 @@ export default class Monitor<M = any, E = any> {
 
         this._retrieveStatus();
         this.internalConfig = {
-            notificationInterval: (this.params.notificationIntervalSeconds || this.config.notificationIntervalSeconds || 14400) * 1000,
+            notificationInterval:
+                (this.params.notificationIntervalSeconds || this.config.notificationIntervalSeconds || 14400) * 1000,
             checkFadeOffGroups: (this.config.checkFadeOffGroupsSeconds || 30) * 1000,
             fadeOff: this.config.fadeOffSeconds! * 1000 || 60 * 6 * 1000 // NaN if undefined, hence the default is used
         };
@@ -118,10 +130,11 @@ export default class Monitor<M = any, E = any> {
         this.input.onChange(() => {
             this.updateMonitoredResources();
         });
-    };
+    }
 
     getPeers = (alerts: Alert<BgpMessage>[]): number => {
-        return [...new Set(alerts.map(alert => alert.matchedMessage?.path?.getFirst() ?? alert.matchedMessage.peer))].length;
+        return [...new Set(alerts.map(alert => alert.matchedMessage?.path?.getFirst() ?? alert.matchedMessage.peer))]
+            .length;
     };
 
     updateMonitoredResources = (): void => {
@@ -142,7 +155,6 @@ export default class Monitor<M = any, E = any> {
     };
 
     _squash = (id: string): AlertGroup | undefined => {
-
         const alerts = (this.alerts[id] || []) as NonEmptyArray<Alert<M, E>>; // Not empty after the following check
         if (alerts && alerts.length) {
             const message = this.squashAlerts(alerts);
@@ -173,7 +185,13 @@ export default class Monitor<M = any, E = any> {
         return undefined;
     };
 
-    publishAlert = (id: string | number, affected: string | number, matchedRule: MatchedRule, matchedMessage: M, extra: E): boolean => {
+    publishAlert = (
+        id: string | number,
+        affected: string | number,
+        matchedRule: MatchedRule,
+        matchedMessage: M,
+        extra: E
+    ): boolean => {
         const now = new Date().getTime();
         const context = {
             timestamp: now,
@@ -183,9 +201,10 @@ export default class Monitor<M = any, E = any> {
             extra
         };
 
-        if (!this.sent[id] ||
-            (!this.config.alertOnlyOnce && now > (this.sent[id] + this.internalConfig.notificationInterval))) {
-
+        if (
+            !this.sent[id] ||
+            (!this.config.alertOnlyOnce && now > this.sent[id] + this.internalConfig.notificationInterval)
+        ) {
             this.alerts[id] = this.alerts[id] || [];
             this.alerts[id].push(context);
 
@@ -214,7 +233,8 @@ export default class Monitor<M = any, E = any> {
 
         if (!this.config.alertOnlyOnce) {
             for (let id in this.alerts) {
-                if (now > (this.sent[id]! + this.internalConfig.notificationInterval)) { // False if undefined
+                if (now > this.sent[id]! + this.internalConfig.notificationInterval) {
+                    // False if undefined
                     delete this.sent[id];
                 }
             }
@@ -254,15 +274,14 @@ export default class Monitor<M = any, E = any> {
                 fadeOff: this.fadeOff
             };
 
-            if (Object.values(status).some(i => Object.keys(i).length > 0)) { // If there is anything in the cache
-                this.storage
-                    .set(`status-${this.name}`, status)
-                    .catch(error => {
-                        this.logger.log({
-                            level: "error",
-                            message: error
-                        });
+            if (Object.values(status).some(i => Object.keys(i).length > 0)) {
+                // If there is anything in the cache
+                this.storage.set(`status-${this.name}`, status).catch(error => {
+                    this.logger.log({
+                        level: "error",
+                        message: error
                     });
+                });
             }
         }
     };
@@ -277,22 +296,18 @@ export default class Monitor<M = any, E = any> {
             delete this.alerts[id];
             delete this.fadeOff[id];
             delete this.truncated[id];
-
         } else if (this.fadeOff[id]) {
-
             if (now > this.fadeOff[id] + this.internalConfig.fadeOff) {
                 delete this.fadeOff[id];
                 delete this.alerts[id];
                 delete this.truncated[id];
             }
-
         } else {
             this.fadeOff[id] = this.fadeOff[id] || now;
         }
     };
 
     _publishOnChannel = (alert: AlertGroup) => {
-
         this.pubSub.publish(this.channel, alert);
         this._persistStatus();
 
@@ -314,9 +329,10 @@ export default class Monitor<M = any, E = any> {
     _filterMatched = (verbose?: boolean) => {
         return (matched: MonitoredPrefix): VerboseMatch | MonitoredPrefix | null => {
             if (matched) {
-                const included = matched.includeMonitors.length > 0
-                    ? matched.includeMonitors.includes(this.name)
-                    : !matched.excludeMonitors.includes(this.name);
+                const included =
+                    matched.includeMonitors.length > 0
+                        ? matched.includeMonitors.includes(this.name)
+                        : !matched.excludeMonitors.includes(this.name);
 
                 if (verbose) {
                     return {
@@ -332,10 +348,14 @@ export default class Monitor<M = any, E = any> {
         };
     };
 
-    getMoreSpecificMatches: GetMoreSpecificMatches = (prefix: string, includeIgnoredMorespecifics?: boolean, verbose?: boolean): any[] => {
-        return this.input.getMoreSpecificMatches(prefix, includeIgnoredMorespecifics)
+    getMoreSpecificMatches: GetMoreSpecificMatches = (
+        prefix: string,
+        includeIgnoredMorespecifics?: boolean,
+        verbose?: boolean
+    ): any[] => {
+        return this.input
+            .getMoreSpecificMatches(prefix, includeIgnoredMorespecifics)
             .map(this._filterMatched(verbose))
             .filter(i => !!i);
     };
-
 }

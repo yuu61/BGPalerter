@@ -49,16 +49,14 @@ const {rpki} = require("../../src/env");
 const eventually = require("../helpers/eventually");
 
 describe("RPKI monitoring external", function () {
-
     it("external connector", function (done) {
-
         const expectedData = {
-
             "a82_112_100_0_24-2914-false": {
                 id: "a82_112_100_0_24-2914-false",
                 origin: "roa-monitor",
                 affected: "82.112.100.0/24",
-                message: "The route 82.112.100.0/24 announced by AS2914 is not RPKI valid. Valid ROAs: 82.112.100.0/24|AS1234|maxLength:24"
+                message:
+                    "The route 82.112.100.0/24 announced by AS2914 is not RPKI valid. Valid ROAs: 82.112.100.0/24|AS1234|maxLength:24"
             }
         };
 
@@ -74,14 +72,9 @@ describe("RPKI monitoring external", function () {
                     expect(Object.keys(expectedData).includes(id)).to.equal(true);
                     expect(expectedData[id] != null).to.equal(true);
 
-                    expect(message).to
-                        .containSubset(expectedData[id]);
+                    expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     delete expectedData[id];
                     if (Object.keys(expectedData).length === 0) {
@@ -109,6 +102,5 @@ describe("RPKI monitoring external", function () {
                 started = true;
             })
             .catch(done);
-
     }).timeout(asyncTimeout);
 });

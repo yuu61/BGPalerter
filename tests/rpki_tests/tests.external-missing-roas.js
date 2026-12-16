@@ -43,40 +43,30 @@ fs.copyFileSync("tests/rpki_tests/vrp.missing.json", "tests/rpki_tests/vrp.json"
 const worker = require("../../index");
 const pubSub = worker.pubSub;
 
-
 pubSub.publish("test-type", "rpki");
 
 describe("RPKI monitoring external", function () {
-
     it("missing roas", function (done) {
-
         const expectedData = {
-
             "a82_112_100_0_24-2914-null": {
                 id: "a82_112_100_0_24-2914-null",
                 origin: "roa-monitor",
                 affected: "82.112.100.0/24",
                 message: "The route 82.112.100.0/24 announced by AS2914 is no longer covered by a ROA"
             }
-
         };
 
         let rpkiTestCompletedExternal = false;
 
         pubSub.subscribe("roa", function (message, type) {
             try {
-
                 message = JSON.parse(JSON.stringify(message));
                 const id = message.id;
 
                 if (!rpkiTestCompletedExternal && Object.keys(expectedData).includes(id)) {
                     expect(message).to.containSubset(expectedData[id]);
 
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
 
                     rpkiTestCompletedExternal = true;
                     done();
@@ -86,6 +76,5 @@ describe("RPKI monitoring external", function () {
                 done(error);
             }
         });
-
     }).timeout(asyncTimeout);
 });

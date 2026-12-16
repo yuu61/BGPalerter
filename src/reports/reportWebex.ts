@@ -39,12 +39,10 @@ export interface ReportWebexParams extends ReportParams {
 }
 
 export default class ReportWebex extends Report {
-
     declare params: ReportWebexParams;
 
     constructor(channels: string[], params: ReportWebexParams, env: Env) {
         super(channels, params, env);
-
 
         if (!this.getUserGroup("default")) {
             this.logger.log({
@@ -53,7 +51,7 @@ export default class ReportWebex extends Report {
             });
             this.enabled = false;
         }
-    };
+    }
 
     override getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups || {};
@@ -75,20 +73,19 @@ export default class ReportWebex extends Report {
             data: {
                 markdown: `**${message}**: ${content.message}`
             }
-        })
-            .catch((error) => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        }).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
     override report = (message: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
+            groups = groups.length ? [...new Set(groups)] : ["default"];
 
             for (let group of groups) {
                 const url = this.getUserGroup(group);
@@ -97,6 +94,5 @@ export default class ReportWebex extends Report {
                 }
             }
         }
-
     };
 }

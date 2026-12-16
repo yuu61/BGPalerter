@@ -51,14 +51,22 @@ export default class reportMatrix extends ReportHTTP {
 
         for (let userGroup in params?.roomIds ?? []) {
             hooks[userGroup] = brembo.build(params?.homeserverUrl, {
-                path: ["_matrix", "client", "v3", "rooms", encodeURIComponent(params?.roomIds[userGroup]!), "send", "m.room.message"]
+                path: [
+                    "_matrix",
+                    "client",
+                    "v3",
+                    "rooms",
+                    encodeURIComponent(params?.roomIds[userGroup]!),
+                    "send",
+                    "m.room.message"
+                ]
             });
         }
 
         const matrixParams: ReportHTTPParams = {
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + params.accessToken
+                Authorization: "Bearer " + params.accessToken
             },
             isTemplateJSON: true,
             showPaths: params.showPaths,
@@ -86,10 +94,9 @@ export default class reportMatrix extends ReportHTTP {
             });
             this.enabled = false;
         }
-    };
+    }
 
     override getUserGroup = (group: string | string[]): string => {
-
         const transactionId = uuidv4();
         const groups = this.params.hooks || this.params.userGroups || {};
         const baseUrl = groups[group as string] || groups["default"];
@@ -99,9 +106,8 @@ export default class reportMatrix extends ReportHTTP {
 
     override getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
         return JSON.stringify({
-            "msgtype": "m.text",
-            "body": "${summary}${markDownUrl}"
+            msgtype: "m.text",
+            body: "${summary}${markDownUrl}"
         });
     };
 }
-

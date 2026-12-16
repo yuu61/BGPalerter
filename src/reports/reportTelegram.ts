@@ -41,7 +41,6 @@ export interface ReportTelegramParams extends ReportParams {
 }
 
 export default class reportTelegram extends ReportHTTP {
-
     declare chatIds: Record<string, string>;
 
     constructor(channels: string[], params: ReportTelegramParams, env: Env) {
@@ -79,14 +78,14 @@ export default class reportTelegram extends ReportHTTP {
             });
             this.enabled = false;
         }
-    };
+    }
 
     override getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
         return JSON.stringify({
-            "chat_id": this.chatIds[group as string] || this.chatIds["default"],
-            "text": "${summary}${markDownUrl}",
-            "parse_mode": "markdown",
-            "disable_web_page_preview": true
+            chat_id: this.chatIds[group as string] || this.chatIds["default"],
+            text: "${summary}${markDownUrl}",
+            parse_mode: "markdown",
+            disable_web_page_preview: true
         });
     };
 }

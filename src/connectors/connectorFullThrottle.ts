@@ -30,7 +30,6 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-
 // IMPORTANT: This Connector is just for stress tests during development. Please, ignore!
 
 import Connector from "./connector";
@@ -41,7 +40,6 @@ import type Input from "../inputs/input";
 import type {BgpMessage, Env} from "../types";
 
 export default class ConnectorFullThrottle extends Connector {
-
     declare updates: RisMessage[];
 
     constructor(name: string, params: ConnectorParams, env: Env) {
@@ -49,10 +47,12 @@ export default class ConnectorFullThrottle extends Connector {
         this.updates = [
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["175.254.205.0/25", "170.254.205.0/25", "2001:db8:123::/48"],
-                        next_hop: "124.0.0.3"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["175.254.205.0/25", "170.254.205.0/25", "2001:db8:123::/48"],
+                            next_hop: "124.0.0.3"
+                        }
+                    ],
                     peer: "124.0.0.3",
                     path: [1, 2, 3, 65000]
                 },
@@ -60,10 +60,12 @@ export default class ConnectorFullThrottle extends Connector {
             },
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["165.254.255.0/25"],
-                        next_hop: "124.0.0.2"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["165.254.255.0/25"],
+                            next_hop: "124.0.0.2"
+                        }
+                    ],
                     peer: "124.0.0.2",
                     path: [1, 2, 3, [4, 15562]]
                 },
@@ -71,10 +73,12 @@ export default class ConnectorFullThrottle extends Connector {
             },
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["2a00:5884:ffff::/48"],
-                        next_hop: "124.0.0.3"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["2a00:5884:ffff::/48"],
+                            next_hop: "124.0.0.3"
+                        }
+                    ],
                     peer: "124.0.0.3",
                     path: [1, 2, 3, 208585]
                 },
@@ -82,10 +86,12 @@ export default class ConnectorFullThrottle extends Connector {
             },
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["2a00:5884::/32"],
-                        next_hop: "124.0.0.3"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["2a00:5884::/32"],
+                            next_hop: "124.0.0.3"
+                        }
+                    ],
                     peer: "124.0.0.3",
                     path: [1, 2, 3, [204092, 45]]
                 },
@@ -93,10 +99,12 @@ export default class ConnectorFullThrottle extends Connector {
             },
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["2a00:5884::/32"],
-                        next_hop: "124.0.0.3"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["2a00:5884::/32"],
+                            next_hop: "124.0.0.3"
+                        }
+                    ],
                     peer: "124.0.0.3",
                     path: [1, 2, 3, [15563]]
                 },
@@ -104,10 +112,12 @@ export default class ConnectorFullThrottle extends Connector {
             },
             {
                 data: {
-                    announcements: [{
-                        prefixes: ["2a00:5884::/32"],
-                        next_hop: "124.0.0.3"
-                    }],
+                    announcements: [
+                        {
+                            prefixes: ["2a00:5884::/32"],
+                            next_hop: "124.0.0.3"
+                        }
+                    ],
                     peer: "124.0.0.3",
                     path: [1, 2, 3, 204092]
                 },
@@ -170,7 +180,8 @@ export default class ConnectorFullThrottle extends Connector {
         });
 
     _startStream = () => {
-        setInterval(() => { // just create a huge amount of useless messages
+        setInterval(() => {
+            // just create a huge amount of useless messages
             this.updates.forEach(this._message);
             this.updates.forEach(this._message);
             this.updates.forEach(this._message);
