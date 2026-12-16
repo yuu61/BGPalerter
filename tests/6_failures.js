@@ -106,6 +106,29 @@ describe("Failures", () => {
         server.close();
     }).timeout(asyncTimeout);
 
+    it("RIS provides more than one next hop", () => {
+        const ConnectorRIS = require("../src/connectors/connectorRIS").default;
+        const getNextHops = nextHop =>
+            ConnectorRIS.transform({
+                type: "ris_message",
+                data: {
+                    timestamp: 1,
+                    peer: "2001:db8::2",
+                    peer_asn: "64496",
+                    path: [64496, 64497],
+                    announcements: [{next_hop: nextHop, prefixes: ["2001:db8:1::/48"]}]
+                }
+            }).map(i => i.nextHop);
+
+        expect(getNextHops("192.0.2.1")).to.deep.equal(["192.0.2.1"]);
+        expect(getNextHops("2001:db8::1")).to.deep.equal(["2001:db8::1"]);
+        expect(getNextHops("2001:db8::1,fe80::1")).to.deep.equal(["2001:db8::1"]);
+
+        for (const nextHop of ["", "abc", null, undefined]) {
+            expect(getNextHops(nextHop)).to.deep.equal([]);
+        }
+    });
+
     it("the prefix list is not valid after a change", async () => {
         const InputYml = require("../src/inputs/inputYml").default;
 
