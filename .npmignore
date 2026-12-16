@@ -23,6 +23,8 @@ build.sh
 index.ts
 types/
 tsconfig.json
+biome.jsonc
+.gitattributes
 babel-register.js
 .github/
 .hound.yml

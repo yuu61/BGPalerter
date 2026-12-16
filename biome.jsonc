@@ -1,0 +1,75 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "useIgnoreFile": true
+    },
+    "files": {
+        "includes": ["**/*.ts", "**/*.js"]
+    },
+    "formatter": {
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120,
+        "lineEnding": "lf"
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "double",
+            "trailingCommas": "none",
+            "arrowParentheses": "asNeeded",
+            "bracketSpacing": false
+        }
+    },
+    "assist": {
+        // Sorting the imports would change the order in which the modules are loaded
+        "enabled": false
+    },
+    "linter": {
+        "rules": {
+            "preset": "recommended",
+            "complexity": {
+                // It contradicts noPropertyAccessFromIndexSignature in tsconfig.json
+                "useLiteralKeys": "off",
+                // The fix is not always equivalent, and "a && a.b" is used everywhere
+                "useOptionalChain": "off"
+            },
+            "correctness": {
+                // Many parameters document the signature to implement, see also noUnusedParameters in docs/develop.md
+                "noUnusedFunctionParameters": "off",
+                // Not equivalent for hexadecimal strings, and not needed since ES5
+                "useParseIntRadix": "off"
+            },
+            "style": {
+                // Allowed, see the rules for "!" in docs/develop.md
+                "noNonNullAssertion": "off",
+                // The import specifiers are also used by pkg to create the binaries
+                "useNodejsImportProtocol": "off",
+                // Only a matter of taste
+                "useTemplate": "off"
+            },
+            "suspicious": {
+                // Used for the data received from external services and for the parameters of the custom components
+                "noExplicitAny": "off",
+                // "void" is the result of the promises that only log their errors
+                "noConfusingVoidType": "off",
+                // The templates of the reports contain placeholders such as "${summary}"
+                "noTemplateCurlyInString": "off"
+            }
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["tests/**"],
+            "linter": {
+                "rules": {
+                    "complexity": {
+                        // Mocha discourages the arrow functions
+                        "useArrowFunction": "off"
+                    }
+                }
+            }
+        }
+    ]
+}
