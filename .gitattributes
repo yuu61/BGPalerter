@@ -1,0 +1,2 @@
+# Biome uses LF in all the source files (see biome.jsonc)
+* text=auto eol=lf
