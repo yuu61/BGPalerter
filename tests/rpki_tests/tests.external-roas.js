@@ -38,7 +38,8 @@ const asyncTimeout = 100000;
 chai.use(chaiSubset);
 
 global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external-roas.yml";
-global.EXTERNAL_ROA_EXPIRATION_TEST = 30000;
+global.EXTERNAL_ROA_EXPIRATION_TEST = 2000;
+global.EXTERNAL_DELAY_TEST = 200;
 
 // ROAs before
 fs.copyFileSync("tests/rpki_tests/roas.before.json", "tests/rpki_tests/roas.json");
@@ -141,7 +142,7 @@ describe("RPKI monitoring external", function () {
         setTimeout(() => {
             // ROAs after
             fs.copyFileSync("tests/rpki_tests/roas.after.json", "tests/rpki_tests/roas.json");
-        }, global.EXTERNAL_ROA_EXPIRATION_TEST + 10000);
+        }, global.EXTERNAL_ROA_EXPIRATION_TEST + 500); // After the first check and, considering the delay of the file watcher, before the second one
 
 
     }).timeout(asyncTimeout);

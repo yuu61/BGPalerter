@@ -90,7 +90,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             dumpTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, 1000);
                     }
                 }
             } catch (error) {

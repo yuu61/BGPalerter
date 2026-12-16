@@ -28,7 +28,7 @@ monitoredPrefixesFiles:
   - tests/prefixes.test.yml
 
 logging:
-  directory: logs
+  directory: logs/rpki-external-roas # The RPKI tests run in parallel
   logRotatePattern: YYYY-MM-DD # Whenever the pattern changes, a new file is created and the old one rotated
   maxRetainedFiles: 10
   maxFileSizeMB: 15

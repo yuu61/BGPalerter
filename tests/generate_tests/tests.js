@@ -34,6 +34,7 @@ const chai = require("chai");
 const fs = require("fs");
 const yaml = require("js-yaml");
 const chaiSubset = require("chai-subset");
+require("../helpers/cacheDownloads");
 const generatePrefixes = require("../../src/generatePrefixesList");
 const expect = chai.expect;
 const asyncTimeout = 120000;

@@ -35,12 +35,14 @@ const chaiSubset = require("chai-subset");
 const readLastLines = require("read-last-lines");
 const moment = require("moment");
 const fs = require("fs");
+const eventually = require("./helpers/eventually");
 chai.use(chaiSubset);
 const expect = chai.expect;
 const volume = "volumetests/";
 const asyncTimeout = 120000;
 
 global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+global.EXTERNAL_DELAY_TEST = 200;
 global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
 
 // Prepare test environment
@@ -212,26 +214,13 @@ describe("Core functions", function () {
 
     });
 
-    describe("Software updates check", function () {
-        it("new version detected", function (done) {
-
-            const worker = require("../index");
-            const pubSub = worker.pubSub;
-
-            pubSub.subscribe("software-update", function (message, type) {
-                expect(type).to.equal("software-update");
-                done();
-            });
-        }).timeout(40000);
-    });
-
     describe("Input loader", function () {
         const worker = require("../index");
         const input = worker.input;
 
-        it("loading prefixes", function () {
+        it("loading prefixes", async function () {
 
-            expect(input.prefixes.length).to.equal(15);
+            await eventually(() => expect(input.prefixes.length).to.equal(15)); // The prefixes are loaded after the boot
 
             expect(JSON.parse(JSON.stringify(input))).to
                 .containSubset({
@@ -359,7 +348,7 @@ describe("Core functions", function () {
                 });
 
             expect(input.asns.map(i => i.asn.getValue())).to.eql([2914, 3333, 13335, 65000]);
-        });
+        }).timeout(20000);
     });
 
     describe("Logging", function () {

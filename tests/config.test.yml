@@ -111,8 +111,8 @@ rpki:
 
 notificationIntervalSeconds: 1800 # Repeat the same alert (which keeps being triggered) after x seconds
 alertOnlyOnce: false
-fadeOffSeconds: 10
-checkFadeOffGroupsSeconds: 2
+fadeOffSeconds: 1
+checkFadeOffGroupsSeconds: 0.2
 pidFile: bgpalerter.pid
 multiProcess: false
 maxMessagesPerSecond: 6000

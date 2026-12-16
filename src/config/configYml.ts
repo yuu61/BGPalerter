@@ -96,10 +96,10 @@ export default class ConfigYml extends Config {
                             report.params.userGroups = groups;
                         }
                     }
-                }, 5000);
+                }, global.EXTERNAL_DELAY_TEST || 5000);
             };
 
-            fs.watchFile(this.groupsFile, this._groupsFileWatcher);
+            fs.watchFile(this.groupsFile, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._groupsFileWatcher); // 5007 is the default of Node.js
         }
 
     };

@@ -241,7 +241,7 @@ export default class Monitor<M = any, E = any> {
         if (this._persistStatusTimer) {
             clearTimeout(this._persistStatusTimer);
         }
-        this._persistStatusTimer = setTimeout(this._persistStatusHelper, 5000);
+        this._persistStatusTimer = setTimeout(this._persistStatusHelper, global.EXTERNAL_DELAY_TEST || 5000);
     };
 
     _persistStatusHelper = () => {
