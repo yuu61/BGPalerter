@@ -7,8 +7,7 @@ Build-Depends:
  debhelper-compat (= 13)
  , pkg-js-tools
  , dh-exec
- , nodejs (>= 6)
- , node-babel7
+ , nodejs (>= 20.19)
  , npm
 Standards-Version: 4.6.0
 Homepage: https://github.com/nttgin/BGPalerter#readme

@@ -1,4 +1,4 @@
-FROM node:22.23.5-alpine
+FROM node:26.15.0-alpine
 WORKDIR /opt/bgpalerter
 
 COPY . .
@@ -6,7 +6,7 @@ COPY . .
 RUN npm ci --no-audit --prefer-offline \
   && npm run compile
 
-FROM node:22.23.5-alpine
+FROM node:26.15.0-alpine
 WORKDIR /opt/bgpalerter
 COPY --from=0 /opt/bgpalerter/dist/ /opt/bgpalerter/
 RUN apk add --no-cache tzdata \
