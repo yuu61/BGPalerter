@@ -7,15 +7,15 @@ jobs:
   build-debs:
     runs-on: ubuntu-latest
     steps:
-      - name: Set up Javascript/Node
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .nvmrc
-
       - name: Check out code
         uses: actions/checkout@v6
         with:
           fetch-depth: '0'
+
+      - name: Set up Javascript/Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
 
       - name: Build
         run: |
