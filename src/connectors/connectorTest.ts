@@ -166,7 +166,7 @@ export default class ConnectorTest extends Connector {
 
         setTimeout(() => {
             this._message(updates[3]);
-        }, (this.config.fadeOffSeconds + ((fade) ? -4 : 4)) * 1000); // depending on "fade" it goes in our out of the fading period
+        }, this.config.fadeOffSeconds * ((fade) ? 0.5 : 1.5) * 1000); // depending on "fade" it goes in our out of the fading period
     };
 
     // Called with the type of test, or with the input by the connector factory
@@ -628,7 +628,7 @@ export default class ConnectorTest extends Connector {
                     update.data.peer = peer.join(".");
                 }
             });
-        }, 1000);
+        }, 100);
 
         return Promise.resolve();
     };

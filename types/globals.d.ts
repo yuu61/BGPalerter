@@ -10,4 +10,5 @@ declare global {
     var EXTERNAL_VOLUME_DIRECTORY: string | undefined;
     var EXTERNAL_VERSION_FOR_TEST: string | undefined;
     var EXTERNAL_ROA_EXPIRATION_TEST: number | undefined;
+    var EXTERNAL_DELAY_TEST: number | undefined; // Milliseconds, it replaces the fixed delays (e.g., file watchers)
 }

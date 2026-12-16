@@ -37,6 +37,7 @@ chai.use(chaiSubset);
 const expect = chai.expect;
 const volume = "volumetests/";
 const asyncTimeout = 20000;
+const eventually = require("./helpers/eventually");
 
 // Prepare test environment
 if (!fs.existsSync(volume)) {
@@ -46,6 +47,7 @@ fs.copyFileSync("tests/config.test.yml", volume + "config.test.yml");
 fs.copyFileSync("tests/prefixes.test.yml", volume + "prefixes.test.yml");
 fs.copyFileSync("tests/groups.test.yml", volume + "groups.test.yml");
 
+global.EXTERNAL_DELAY_TEST = 200;
 global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
 
 const worker = require("../index");
@@ -64,11 +66,11 @@ describe("External groups file", function () {
     })
         .timeout(asyncTimeout);
 
-    it("watch groups", function (done) {
+    it("watch groups", function () {
 
         fs.copyFileSync("tests/groups.test.after.yml", "volumetests/groups.test.yml");
 
-        setTimeout(() => {
+        return eventually(() => {
             const config = worker.config;
             expect(config.reports[0].params.userGroups).to
                 .containSubset({
@@ -76,8 +78,7 @@ describe("External groups file", function () {
                         "filename-after"
                     ]
                 });
-            done();
-        }, 10000);
+        });
 
     })
         .timeout(asyncTimeout);

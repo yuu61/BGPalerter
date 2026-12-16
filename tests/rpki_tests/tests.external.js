@@ -35,14 +35,18 @@ const chaiSubset = require("chai-subset");
 const fs = require("fs");
 const expect = chai.expect;
 const asyncTimeout = 200000;
+const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 chai.use(chaiSubset);
 
 global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
+global.EXTERNAL_DELAY_TEST = 200;
 
 fs.copyFileSync("tests/rpki_tests/vrp.wrong.json", "tests/rpki_tests/vrp.json");
 
 const worker = require("../../index");
 const pubSub = worker.pubSub;
+const {rpki} = require("../../src/env");
+const eventually = require("../helpers/eventually");
 
 describe("RPKI monitoring external", function () {
 
@@ -85,7 +89,7 @@ describe("RPKI monitoring external", function () {
                             rpkiTestCompletedExternal = true;
                             fs.unlinkSync("tests/rpki_tests/vrp.json");
                             done();
-                        }, 8000);
+                        }, unexpectedAlertsWait);
                     }
                 }
             } catch (error) {
@@ -97,10 +101,14 @@ describe("RPKI monitoring external", function () {
         //Test rpki watch file reloading
         fs.copyFileSync("tests/rpki_tests/vrp.correct.json", "tests/rpki_tests/vrp.json");
 
-        setTimeout(() => { // Wait that the watcher realizes the file changed
-            pubSub.publish("test-type", "rpki");
-            started = true;
-        }, 16000);
+        const correctVrps = JSON.parse(fs.readFileSync("tests/rpki_tests/vrp.correct.json", "utf8"));
+
+        eventually(() => expect(rpki.getVRPs().length).to.equal(correctVrps.length)) // Wait that the watcher realizes the file changed
+            .then(() => {
+                pubSub.publish("test-type", "rpki");
+                started = true;
+            })
+            .catch(done);
 
     }).timeout(asyncTimeout);
 });

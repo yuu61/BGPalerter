@@ -38,9 +38,12 @@ const expect = chai.expect;
 const volume = "volumetests/";
 const cacheCloneDirectory = "tests/.cache_clone/";
 const asyncTimeout = 120000;
+const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+global.EXTERNAL_DELAY_TEST = 200;
 global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
 const axios = require("redaxios");
+const eventually = require("./helpers/eventually");
 
 const worker = require("../index");
 const pubSub = worker.pubSub;
@@ -95,7 +98,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             visibilityTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, unexpectedAlertsWait);
                     }
                 }
             } catch (error) {
@@ -105,120 +108,6 @@ describe("Alerting", function () {
 
         });
         pubSub.publish("test-type", "visibility");
-    }).timeout(asyncTimeout);
-
-    it("hijack reporting", function (done) {
-
-        const expectedData = {
-            "15562-4-165.254.255.0/25": {
-                id: "15562-4-165.254.255.0/25",
-                origin: "basic-hijack-detection",
-                affected: 15562,
-                message: "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562",
-                data: [
-                    {
-                        extra: {},
-                        matchedRule: {
-                            prefix: "165.254.255.0/24",
-                            group: ["groupName"],
-                            description: "description 2",
-                            asn: [15562],
-                            ignoreMorespecifics: false
-                        },
-                        matchedMessage: {
-                            type: "announcement",
-                            prefix: "165.254.255.0/25",
-                            peer: "124.0.0.2",
-                            path: [1, 2, 3, [4, 15562]],
-                            originAS: [4],
-                            nextHop: "124.0.0.2"
-                        }
-                    }
-                ]
-            },
-            "208585-2a00:5884:ffff::/48": {
-                id: "208585-2a00:5884:ffff::/48",
-                origin: "basic-hijack-detection",
-                affected: "204092-45",
-                message: "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45",
-                data: [
-                    {
-                        extra: {},
-                        matchedRule: {
-                            prefix: "2a00:5884::/32",
-                            group: ["default"],
-                            description: "alarig fix test",
-                            asn: [204092, 45],
-                            ignoreMorespecifics: false
-                        },
-                        matchedMessage: {
-                            type: "announcement",
-                            prefix: "2a00:5884:ffff::/48",
-                            peer: "124.0.0.3",
-                            path: [1, 2, 3, 208585],
-                            originAS: [208585],
-                            nextHop: "124.0.0.3"
-                        }
-                    }
-                ]
-            },
-            "15563-2a00:5884::/32": {
-                id: "15563-2a00:5884::/32",
-                origin: "basic-hijack-detection",
-                affected: "204092-45",
-                message: "The prefix 2a00:5884::/32 (alarig fix test) is announced by AS15563 instead of AS204092, and AS45",
-                data: [
-                    {
-                        extra: {},
-                        matchedRule: {
-                            prefix: "2a00:5884::/32",
-                            group: ["default"],
-                            description: "alarig fix test",
-                            asn: [204092, 45],
-                            ignoreMorespecifics: false
-                        },
-                        matchedMessage: {
-                            type: "announcement",
-                            prefix: "2a00:5884::/32",
-                            peer: "124.0.0.3",
-                            path: [1, 2, 3, 15563],
-                            originAS: [15563],
-                            nextHop: "124.0.0.3"
-                        }
-                    }
-                ]
-            }
-        };
-        let hijackTestCompleted = false;
-        pubSub.subscribe("hijack", (message, type) => {
-            try {
-                if (!hijackTestCompleted) {
-                    message = JSON.parse(JSON.stringify(message));
-
-                    const id = message.id;
-
-                    expect(Object.keys(expectedData).includes(id)).to.be.true;
-                    expect(expectedData[id] != null).to.be.true;
-                    expect(message).to.containSubset(expectedData[id]);
-                    expect(message).to.contain.keys(["latest", "earliest"]);
-
-                    delete expectedData[id];
-
-                    if (Object.keys(expectedData).length === 0) {
-                        setTimeout(() => {
-                            hijackTestCompleted = true;
-                            done();
-                        }, 10000);
-                    }
-                }
-            } catch (error) {
-                hijackTestCompleted = true;
-                done(error);
-            }
-        });
-
-        pubSub.publish("test-type", "hijack");
-
     }).timeout(asyncTimeout);
 
     it("newprefix reporting", function (done) {
@@ -361,7 +250,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             newprefixTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, unexpectedAlertsWait);
                     }
                 }
             } catch (error) {
@@ -486,7 +375,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             pathTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, unexpectedAlertsWait);
                     }
                 }
             } catch (error) {
@@ -537,7 +426,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             misconfigurationTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, unexpectedAlertsWait);
                     }
                 } catch (error) {
                     misconfigurationTestCompleted = true;
@@ -546,6 +435,121 @@ describe("Alerting", function () {
             }
         });
         pubSub.publish("test-type", "misconfiguration");
+
+    }).timeout(asyncTimeout);
+
+    // It waits for the VRP list: the tests above run during the download, while the fading test needs precise timing and must run after the list is processed
+    it("hijack reporting", function (done) {
+
+        const expectedData = {
+            "15562-4-165.254.255.0/25": {
+                id: "15562-4-165.254.255.0/25",
+                origin: "basic-hijack-detection",
+                affected: 15562,
+                message: "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562",
+                data: [
+                    {
+                        extra: {},
+                        matchedRule: {
+                            prefix: "165.254.255.0/24",
+                            group: ["groupName"],
+                            description: "description 2",
+                            asn: [15562],
+                            ignoreMorespecifics: false
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "165.254.255.0/25",
+                            peer: "124.0.0.2",
+                            path: [1, 2, 3, [4, 15562]],
+                            originAS: [4],
+                            nextHop: "124.0.0.2"
+                        }
+                    }
+                ]
+            },
+            "208585-2a00:5884:ffff::/48": {
+                id: "208585-2a00:5884:ffff::/48",
+                origin: "basic-hijack-detection",
+                affected: "204092-45",
+                message: "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45",
+                data: [
+                    {
+                        extra: {},
+                        matchedRule: {
+                            prefix: "2a00:5884::/32",
+                            group: ["default"],
+                            description: "alarig fix test",
+                            asn: [204092, 45],
+                            ignoreMorespecifics: false
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "2a00:5884:ffff::/48",
+                            peer: "124.0.0.3",
+                            path: [1, 2, 3, 208585],
+                            originAS: [208585],
+                            nextHop: "124.0.0.3"
+                        }
+                    }
+                ]
+            },
+            "15563-2a00:5884::/32": {
+                id: "15563-2a00:5884::/32",
+                origin: "basic-hijack-detection",
+                affected: "204092-45",
+                message: "The prefix 2a00:5884::/32 (alarig fix test) is announced by AS15563 instead of AS204092, and AS45",
+                data: [
+                    {
+                        extra: {},
+                        matchedRule: {
+                            prefix: "2a00:5884::/32",
+                            group: ["default"],
+                            description: "alarig fix test",
+                            asn: [204092, 45],
+                            ignoreMorespecifics: false
+                        },
+                        matchedMessage: {
+                            type: "announcement",
+                            prefix: "2a00:5884::/32",
+                            peer: "124.0.0.3",
+                            path: [1, 2, 3, 15563],
+                            originAS: [15563],
+                            nextHop: "124.0.0.3"
+                        }
+                    }
+                ]
+            }
+        };
+        let hijackTestCompleted = false;
+        pubSub.subscribe("hijack", (message, type) => {
+            try {
+                if (!hijackTestCompleted) {
+                    message = JSON.parse(JSON.stringify(message));
+
+                    const id = message.id;
+
+                    expect(Object.keys(expectedData).includes(id)).to.be.true;
+                    expect(expectedData[id] != null).to.be.true;
+                    expect(message).to.containSubset(expectedData[id]);
+                    expect(message).to.contain.keys(["latest", "earliest"]);
+
+                    delete expectedData[id];
+
+                    if (Object.keys(expectedData).length === 0) {
+                        setTimeout(() => {
+                            hijackTestCompleted = true;
+                            done();
+                        }, unexpectedAlertsWait);
+                    }
+                }
+            } catch (error) {
+                hijackTestCompleted = true;
+                done(error);
+            }
+        });
+
+        pubSub.publish("test-type", "hijack");
 
     }).timeout(asyncTimeout);
 
@@ -558,7 +562,7 @@ describe("Alerting", function () {
             } else {
                 done(new Error("Not received"));
             }
-        }, 15000);
+        }, worker.config.fadeOffSeconds * 2 * 1000); // The last message is sent after the fade-off period, see connectorTest
 
         pubSub.subscribe("visibility", function (message, type) {
             notReceived = false;
@@ -566,43 +570,38 @@ describe("Alerting", function () {
         pubSub.publish("test-type", "fade-off");
     }).timeout(asyncTimeout);
 
-    it("pull API alerting", function (done) {
+    it("pull API alerting", async function () {
 
-        setTimeout(() => {
-            axios({
+        await eventually(async () => { // This is the software update alert
+            const response = await axios({
                 url: "http://localhost:8011/alerts/8e402e65f393ba4812df5da0db7605e9",
                 responseType: "json",
                 method: "GET"
-            })
-                .then(a => {
-                    expect(a.data.data[0].hash).to.equal("8e402e65f393ba4812df5da0db7605e9");
-                    done();
-                });
-        }, 10000);
+            });
 
+            expect(response.data.data[0].hash).to.equal("8e402e65f393ba4812df5da0db7605e9");
+        });
 
     }).timeout(asyncTimeout);
 });
 
 describe("Status storage", function () {
-    it("alerts stored", function (done) {
+    it("alerts stored", async function () {
 
         const files = fs.readdirSync(cacheCloneDirectory);
 
         for (let f of files) {
             const fileClone = cacheCloneDirectory + f;
             const fileOriginal = volume + ".cache/" + f;
-            const exists = fs.existsSync(fileOriginal);
 
-            expect(exists).to.equal(true);
+            await eventually(() => { // The status is stored some time after the last alert of each monitor
+                expect(fs.existsSync(fileOriginal)).to.equal(true);
 
-            if (exists) {
                 const clone = JSON.parse(fs.readFileSync(fileClone, "utf8")).value;
                 const original = JSON.parse(fs.readFileSync(fileOriginal, "utf8")).value;
                 expect(original.sent).to.have.keys(Object.keys(clone.sent));
-            }
+            });
         }
-        done();
 
     }).timeout(asyncTimeout);
 });

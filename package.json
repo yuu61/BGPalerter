@@ -23,7 +23,7 @@
         "test-neighbor": "./node_modules/.bin/mocha --exit tests/neighbor_tests/*.js --require ./babel-register.js",
         "test-npm": "./node_modules/.bin/mocha --exit tests/npm_tests/*.js --require ./babel-register.js",
         "test-dump": "rm -rf volumetests/ && ./node_modules/.bin/mocha --exit tests/dump_tests/*.js --require ./babel-register.js",
-        "test-rpki": "rm -f -R .cache/ && ./node_modules/.bin/mocha --exit tests/rpki_tests/tests.default.js --require ./babel-register.js && ./node_modules/.bin/mocha --exit tests/rpki_tests/tests.external.js --require ./babel-register.js && rm -f -R .cache/ && ./node_modules/.bin/mocha --exit tests/rpki_tests/tests.external-roas.js --require ./babel-register.js && ./node_modules/.bin/mocha --exit tests/rpki_tests/tests.api.js --require ./babel-register.js",
+        "test-rpki": "rm -f -R .cache/ && node tests/helpers/runInParallel.js tests/rpki_tests/tests.default.js tests/rpki_tests/tests.external.js tests/rpki_tests/tests.external-roas.js tests/rpki_tests/tests.api.js",
         "build": "./build.sh",
         "compile": "rm -rf dist/ && ./node_modules/.bin/babel index.ts --extensions .ts,.js -d dist && ./node_modules/.bin/babel src --extensions .ts,.js -d dist/src && cp package.json dist/package.json && cp package-lock.json dist/package-lock.json && cp README.md dist/README.md && cp AUTHORS dist/AUTHORS",
         "serve": "node --require ./babel-register.js index.ts",

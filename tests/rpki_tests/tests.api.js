@@ -35,6 +35,7 @@ const fs = require("fs");
 const chaiSubset = require("chai-subset");
 const expect = chai.expect;
 const asyncTimeout = 200000;
+const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 chai.use(chaiSubset);
 
 const cacheFile = ".cache/seen-rpki-valid-announcements.json";
@@ -93,7 +94,7 @@ describe("RPKI monitoring api", function () {
                         setTimeout(() => {
                             rpkiTestCompleted = true;
                             done();
-                        }, 5000);
+                        }, unexpectedAlertsWait);
                     }
                 }
             } catch (error) {

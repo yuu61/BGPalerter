@@ -199,7 +199,7 @@ describe("Alerting", function () {
                         setTimeout(() => {
                             pathNeighborsTestcompleted = true;
                             done();
-                        }, 5000);
+                        }, 1000);
                     }
                 } catch (error) {
                     pathNeighborsTestcompleted = true;

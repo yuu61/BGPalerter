@@ -143,10 +143,10 @@ export default class RpkiUtils {
                     message: "VRPs reloaded due to file change."
                 });
                 this._loadRpkiValidatorFromVrpFile(vrpFile);
-            }, 3000);
+            }, global.EXTERNAL_DELAY_TEST || 3000);
         };
 
-        fs.watchFile(vrpFile, this._vrpFileWatcher);
+        fs.watchFile(vrpFile, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._vrpFileWatcher); // 5007 is the default of Node.js
     };
 
     stopWatching = () => {
