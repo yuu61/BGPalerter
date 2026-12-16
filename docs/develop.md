@@ -9,11 +9,21 @@ To start development see how to install the source [here](installation.md#runnin
 
 * `npm run test` to run the tests
 
+* `npm run typecheck` to check the types (the build doesn't check them)
+
 * `npm run inspect` to run the application with the inspect flag, which allows profiling in Chrome (chrome://inspect).
 
 * `npm run build` to compile and build OS native applications
 
 * `npm run generate-prefixes -- --a ASN(S) --o OUTPUT_FILE` to generate the monitored prefixes file
+
+## TypeScript notes
+
+The source code is written in TypeScript, the tests are in JavaScript. Babel removes the types and generates the JavaScript code, while `tsc` is used only to check the types.
+
+* Use `declare` for class fields without an initial value (e.g., `declare count: number;`). Without it, the field of a subclass overwrites with `undefined` the value set by the constructor of the superclass.
+* Use `import type` when you import only types.
+* The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
 
 ## Composition notes
 
