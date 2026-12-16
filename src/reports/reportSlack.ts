@@ -46,18 +46,17 @@ export default class ReportSlack extends ReportHTTP {
         const defaultColor = "#4287f5";
         const colors = params.colors || {};
 
-        const getTemplateItem = (color: string) => {
-            return JSON.stringify({
+        const getTemplateItem = (color: string) =>
+            JSON.stringify({
                 attachments: [
                     {
-                        color: color,
+                        color,
                         title: "${channel}",
                         type: "mrkdwn",
                         text: "${summary}${slackUrl}"
                     }
                 ]
             });
-        };
 
         for (const channel of channels) {
             templates[channel] = getTemplateItem(colors[channel] || defaultColor);

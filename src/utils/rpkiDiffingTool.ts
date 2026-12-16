@@ -1,7 +1,5 @@
 import type {Vrp} from "rpki-validator";
 
-export type VrpDiff = Vrp & {status: "added" | "removed"};
-
 function getPrefixes(vrp: Vrp[], asn: number): string[] {
     return [...new Set(vrp.filter(i => i.asn === asn).map(i => i.prefix))];
 }
@@ -10,8 +8,8 @@ function getRelevant(vrp: Vrp[], prefixes: string[], asns: (number | number[])[]
     return vrp.filter(i => asns.includes(i.asn) || prefixes.includes(i.prefix));
 }
 
-function diff(vrpsOld: Vrp[], vrpsNew: Vrp[], asn: number | number[], prefixesIn: string[] = []): VrpDiff[] {
-    asn = parseInt(asn as unknown as string);
+function diff(vrpsOld: Vrp[], vrpsNew: Vrp[], asnIn: number | number[], prefixesIn: string[] = []): VrpDiff[] {
+    const asn = Number.parseInt(String(asnIn), 10); // NaN if there is no ASn (empty array)
 
     let prefixes: string[];
     if (asn) {
@@ -38,7 +36,9 @@ function diff(vrpsOld: Vrp[], vrpsNew: Vrp[], asn: number | number[], prefixesIn
 
     return Object.values(index)
         .filter(i => i.length === 1)
-        .map(i => i[0]!);
+        .flat();
 }
+
+export type VrpDiff = Vrp & {status: "added" | "removed"};
 
 export {getPrefixes, getRelevant, diff};

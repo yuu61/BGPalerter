@@ -30,7 +30,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const {spawn} = require("child_process");
+const {spawn} = require("node:child_process");
 
 /**
  * Runs each test file in its own mocha process. Don't use "mocha --parallel" instead: if a worker crashes, it exits with 0.
@@ -38,12 +38,12 @@ const {spawn} = require("child_process");
 const run = file =>
     new Promise(resolve => {
         const mocha = spawn("./node_modules/.bin/mocha", ["--exit", "--require", "./babel-register.js", file]);
-        let output = "";
+        const output = [];
 
-        mocha.stdout.on("data", data => (output += data));
-        mocha.stderr.on("data", data => (output += data));
+        mocha.stdout.on("data", data => output.push(data));
+        mocha.stderr.on("data", data => output.push(data));
         mocha.on("close", code => {
-            console.log(`${file}\n${output}`);
+            console.log(`${file}\n${Buffer.concat(output)}`);
             resolve(code === 0);
         });
     });

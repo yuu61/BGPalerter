@@ -61,8 +61,7 @@ export default class UptimeApi extends Uptime {
         });
     }
 
-    respond = (req: Request, res: Response, next: NextFunction) => {
-        (res as any).contentType = "json";
+    respond = (_req: Request, res: Response, next: NextFunction) => {
         const response = this.getCurrentStatus();
         if (this.params.useStatusCodes && response.warning) {
             res.status(500);

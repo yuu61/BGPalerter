@@ -54,8 +54,7 @@ export default class ReportPullAPI extends Report {
     constructor(channels: string[], params: ReportPullAPIParams, env: Env) {
         super(channels, params, env);
 
-        // @ts-expect-error the left side is always used, hence the configured name is ignored
-        this.name = "reportPullAPI" || this.params.name;
+        this.name = "reportPullAPI"; // The configured name is ignored
         this.enabled = true;
         this.maxAlertsAmount = Math.min(this.params.maxAlertsAmount || 25, 100);
         this.lastQuery = null;
@@ -88,7 +87,6 @@ export default class ReportPullAPI extends Report {
     }
 
     respond = (req: Request, res: Response, next: NextFunction) => {
-        (res as any).contentType = "json";
         res.send({
             meta: {
                 lastQuery: this.lastQuery
@@ -100,31 +98,24 @@ export default class ReportPullAPI extends Report {
     };
 
     _getAlerts = ({hash, group}: {hash?: string; group?: string}) => {
-        let alerts: ReportPullAPI["alerts"];
-
         if (group) {
-            alerts = this.alerts.filter(i => i.group === group);
-        } else if (hash) {
-            alerts = this.alerts.filter(i => i.alert.hash === hash);
-        } else {
-            alerts = this.alerts;
+            return this.alerts.filter(i => i.group === group).map(i => i.alert);
         }
 
-        return alerts.map(i => i.alert);
+        if (hash) {
+            return this.alerts.filter(i => i.alert.hash === hash).map(i => i.alert);
+        }
+
+        return this.alerts.map(i => i.alert);
     };
 
-    override getUserGroup = (group: string | string[]): null => {
-        return null;
-    };
+    override getUserGroup = (_group: string | string[]): null => null;
 
-    override report = (channel: string, content: AlertGroup) => {
+    override report = (_channel: string, content: AlertGroup) => {
         if (this.enabled) {
-            let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
-
-            groups = groups.length ? [...new Set(groups)] : ["default"];
             content.hash = md5(content.id);
 
-            for (const group of groups) {
+            for (const group of this._getGroups(content)) {
                 this.alerts.push({
                     group,
                     alert: content

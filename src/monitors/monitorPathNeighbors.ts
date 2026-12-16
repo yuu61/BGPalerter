@@ -33,6 +33,7 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
+import type {Path} from "../model";
 import type {Alert, Announcement, Env, Message, MonitoredAS, NonEmptyArray} from "../types";
 
 interface NeighborExtra {
@@ -46,7 +47,7 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 0;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 0;
         this.updateMonitoredResources();
     }
 
@@ -54,63 +55,48 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
         this.monitored = this.input.getMonitoredASns();
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement" && this.monitored.some(i => message.path.includes(i.asn));
-    };
+    override filter = (message: Message): message is Announcement =>
+        message.type === "announcement" && this.monitored.some(i => message.path.includes(i.asn));
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, NeighborExtra>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const matchedRule = alerts[0].matchedRule;
-            const extra = alerts[0].extra;
-            const asnText = matchedRule.asn;
+            const {matchedRule, extra} = alerts[0];
 
-            return `A new ${extra.side} of ${asnText} has been detected: AS${extra.neighbor}`;
+            return `A new ${extra.side} of ${matchedRule.asn} has been detected: AS${extra.neighbor}`;
         }
 
         return false;
     };
 
+    // If both the neighbors are new, only the downstream is returned
+    _getNewNeighbor = ({asn, upstreams, downstreams}: MonitoredAS, path: Path): NeighborExtra | null => {
+        if (upstreams === undefined && downstreams === undefined) {
+            return null;
+        }
+
+        const [left, right] = path.getNeighbors(asn);
+
+        if (right && downstreams !== undefined && !downstreams?.includes(right)) {
+            return {side: "downstream", neighbor: right.getId()};
+        }
+
+        if (left && upstreams !== undefined && !upstreams?.includes(left)) {
+            return {side: "upstream", neighbor: left.getId()};
+        }
+
+        return null;
+    };
+
     override monitor = (message: Announcement) =>
-        new Promise((resolve, reject) => {
-            const path = message.path;
-
+        new Promise(resolve => {
             for (const monitoredAs of this.monitored) {
-                if (monitoredAs.upstreams !== undefined || monitoredAs.downstreams !== undefined) {
-                    const [left, right] = path.getNeighbors(monitoredAs.asn);
+                const extra = this._getNewNeighbor(monitoredAs, message.path);
 
-                    if (left || right) {
-                        let match = false;
-                        let side: NeighborExtra["side"] | null = null;
-                        let id: number | string | null = null;
-
-                        if (left && monitoredAs.upstreams !== undefined && !monitoredAs.upstreams?.includes(left)) {
-                            side = "upstream";
-                            id = left.getId();
-                            match = true;
-                        }
-
-                        if (
-                            right &&
-                            monitoredAs.downstreams !== undefined &&
-                            !monitoredAs.downstreams?.includes(right)
-                        ) {
-                            side = "downstream";
-                            id = right.getId();
-                            match = true;
-                        }
-
-                        if (match) {
-                            this.publishAlert(
-                                [monitoredAs.asn.getId(), id].join("-"),
-                                monitoredAs.asn.getId(),
-                                monitoredAs,
-                                message,
-                                {side, neighbor: id} as NeighborExtra
-                            ); // Both are set when there is a match
-                        }
-                    }
+                if (extra) {
+                    const asn = monitoredAs.asn.getId();
+                    this.publishAlert(`${asn}-${extra.neighbor}`, asn, monitoredAs, message, extra);
                 }
             }
 

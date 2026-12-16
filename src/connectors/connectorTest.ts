@@ -50,7 +50,7 @@ export default class ConnectorTest extends Connector {
 
     constructor(name: string, params: ConnectorTestParams, env: Env) {
         super(name, params, env);
-        this.pubSub.subscribe("test-type", (message, type) => {
+        this.pubSub.subscribe("test-type", (message: string) => {
             clearInterval(this.timer);
             this.subscribe({type: message});
         });
@@ -58,71 +58,59 @@ export default class ConnectorTest extends Connector {
         this.subscribe({type: params.testType});
     }
 
-    static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
-        if (message.type === "ris_message") {
-            try {
-                message = message.data;
-                const components: BgpMessage[] = [];
-                const announcements = message["announcements"] || [];
-                const aggregator = message["aggregator"] || null;
-                const withdrawals = message["withdrawals"] || [];
-                const peer = message["peer"];
-                const communities = message["community"] || [];
-                const timestamp = Date.now();
-                let path: Path, originAS: AS | null;
+    static _parseUpdate = (update: RisUpdate): BgpMessage[] => {
+        const peer = update["peer"];
+        const timestamp = Date.now();
+        const path = new Path((update["path"] || []).map(i => new AS(i)));
+        const originAS = path.getLast();
 
-                if (message["path"] && message["path"].length) {
-                    path = new Path(message["path"].map(i => new AS(i)));
-                    originAS = path.getLast();
-                } else {
-                    path = new Path([]);
-                    originAS = null;
-                }
+        const withdrawals = (update["withdrawals"] || []).map(
+            (prefix): BgpMessage => ({type: "withdrawal", prefix, peer, timestamp})
+        );
 
-                if (originAS && path.length()) {
-                    for (const announcement of announcements) {
-                        const nextHop = announcement["next_hop"];
-
-                        if (ipUtils.isValidIP(nextHop)) {
-                            const prefixes = (announcement["prefixes"] || []).filter(prefix =>
-                                ipUtils.isValidPrefix(prefix)
-                            );
-
-                            for (const prefix of prefixes) {
-                                components.push({
-                                    type: "announcement",
-                                    prefix,
-                                    peer,
-                                    path,
-                                    originAS,
-                                    nextHop,
-                                    aggregator,
-                                    timestamp,
-                                    communities
-                                });
-                            }
-                        }
-                    }
-                }
-
-                for (const prefix of withdrawals) {
-                    components.push({
-                        type: "withdrawal",
-                        prefix,
-                        peer,
-                        timestamp
-                    });
-                }
-
-                return components;
-            } catch (error) {
-                throw new Error(`Error during transform (${this.name}): ` + (error as Error).message);
-            }
-        } else if (message.type === "ris_error") {
-            throw new Error("Error from RIS: " + message.data.message);
+        if (!originAS) {
+            return withdrawals;
         }
 
-        return undefined;
+        const announcements = (update["announcements"] || [])
+            .filter(announcement => ipUtils.isValidIP(announcement["next_hop"]))
+            .flatMap(announcement =>
+                (announcement["prefixes"] || [])
+                    .filter(prefix => ipUtils.isValidPrefix(prefix))
+                    .map(
+                        (prefix): BgpMessage => ({
+                            type: "announcement",
+                            prefix,
+                            peer,
+                            path,
+                            originAS,
+                            nextHop: announcement["next_hop"],
+                            aggregator: update["aggregator"] || null,
+                            timestamp,
+                            communities: update["community"] || []
+                        })
+                    )
+            );
+
+        return [...announcements, ...withdrawals];
+    };
+
+    static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
+        if (message.type === "ris_error") {
+            throw new Error(`Error from RIS: ${message.data.message}`);
+        }
+
+        if (message.type !== "ris_message") {
+            return;
+        }
+
+        try {
+            return ConnectorTest._parseUpdate(message.data);
+        } catch (error) {
+            throw new Error(`Error during transform (${ConnectorTest.name}): ${(error as Error).message}`, {
+                cause: error
+            });
+        }
     };
 
     override connect = () => {
@@ -170,22 +158,24 @@ export default class ConnectorTest extends Connector {
             () => {
                 this._message(updates[3]);
             },
-            this.config.fadeOffSeconds! * (fade ? 0.5 : 1.5) * 1000
+            Number(this.config.fadeOffSeconds) * (fade ? 0.5 : 1.5) * 1000
         ); // depending on "fade" it goes in our out of the fading period
     };
 
     // Called with the type of test, or with the input by the connector factory
-    override subscribe = (params: Input | {type?: string}): Promise<void> | void => {
+    override subscribe = (params: Input | {type?: string}): Promise<void> | undefined => {
         const type = (params as {type?: string}).type || this.params.testType;
 
         let updates: {data: RisUpdate; type: string}[];
 
         switch (type) {
             case "fade-off":
-                return this._fadeOffTest(false);
+                this._fadeOffTest(false);
+                return;
 
             case "fade-in":
-                return this._fadeOffTest(true);
+                this._fadeOffTest(true);
+                return;
 
             case "hijack":
                 updates = [
@@ -692,14 +682,14 @@ export default class ConnectorTest extends Connector {
         }
 
         this.timer = setInterval(() => {
-            updates.forEach(update => {
+            for (const update of updates) {
                 this._message(update);
                 if (type === "visibility") {
                     const peer = update.data.peer.split(".");
-                    peer[3] = Math.min(parseInt(peer[3]!) + 1, 254) as unknown as string;
+                    peer[3] = String(Math.min(Number(peer[3]) + 1, 254));
                     update.data.peer = peer.join(".");
                 }
-            });
+            }
         }, 100);
 
         return Promise.resolve();

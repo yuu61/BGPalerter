@@ -37,16 +37,16 @@ import type {AlertGroup, Env} from "../types";
 
 export interface ReportTelegramParams extends ReportParams {
     botUrl: string;
-    chatIds: Record<string, string>;
+    chatIds?: Record<string, string>;
 }
 
-export default class reportTelegram extends ReportHTTP {
+export default class ReportTelegram extends ReportHTTP {
     declare chatIds: Record<string, string>;
 
     constructor(channels: string[], params: ReportTelegramParams, env: Env) {
         const hooks: Record<string, string> = {};
 
-        for (const userGroup in params.chatIds) {
+        for (const userGroup of Object.keys(params.chatIds ?? {})) {
             hooks[userGroup] = params.botUrl;
         }
         hooks["default"] = params.botUrl;
@@ -55,13 +55,13 @@ export default class reportTelegram extends ReportHTTP {
             headers: {},
             isTemplateJSON: true,
             showPaths: params.showPaths,
-            hooks: hooks,
+            hooks,
             name: "reportTelegram",
             templates: {}
         };
 
         super(channels, telegramParams, env);
-        this.chatIds = params.chatIds;
+        this.chatIds = params.chatIds ?? {};
 
         if (!params.botUrl) {
             this.logger.log({
@@ -71,7 +71,7 @@ export default class reportTelegram extends ReportHTTP {
             this.enabled = false;
         }
 
-        if (!params.chatIds || !params.chatIds["default"]) {
+        if (!this.chatIds["default"]) {
             this.logger.log({
                 level: "error",
                 message: `${this.name} is not enabled: no default chat id provided`
@@ -80,12 +80,11 @@ export default class reportTelegram extends ReportHTTP {
         }
     }
 
-    override getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
-        return JSON.stringify({
+    override getTemplate = (group: string | string[], _channel: string, _content: AlertGroup) =>
+        JSON.stringify({
             chat_id: this.chatIds[group as string] || this.chatIds["default"],
             text: "${summary}${markDownUrl}",
             parse_mode: "markdown",
             disable_web_page_preview: true
         });
-    };
 }

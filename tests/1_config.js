@@ -34,30 +34,30 @@ const chai = require("chai");
 const chaiSubset = require("chai-subset");
 const readLastLines = require("read-last-lines");
 const moment = require("moment");
-const fs = require("fs");
+const fs = require("node:fs");
 const eventually = require("./helpers/eventually");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
 
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_DELAY_TEST = 200;
-global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
 // Prepare test environment
 if (!fs.existsSync(volume)) {
     fs.mkdirSync(volume, {recursive: true});
 }
-fs.copyFileSync("tests/config.test.yml", volume + "config.test.yml");
-fs.copyFileSync("tests/prefixes.test.yml", volume + "prefixes.test.yml");
-fs.copyFileSync("tests/groups.test.yml", volume + "groups.test.yml");
+fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
 
-describe("Core functions", function () {
-    describe("Configuration loader", function () {
+describe("Core functions", () => {
+    describe("Configuration loader", () => {
         const worker = require("../index");
-        const config = worker.config;
+        const {config} = worker;
 
-        it("config structure", function () {
+        it("config structure", () => {
             expect(config).to.have.keys([
                 "environment",
                 "connectors",
@@ -85,15 +85,15 @@ describe("Core functions", function () {
             expect(config.connectors[0]).to.have.property("class");
         });
 
-        it("volume setting", function () {
+        it("volume setting", () => {
             expect(config.volume).to.equals(volume);
         });
 
-        it("check for updates setting", function () {
+        it("check for updates setting", () => {
             expect(config.checkForUpdatesAtBoot).to.equals(true);
         });
 
-        it("loading connectors", function () {
+        it("loading connectors", () => {
             expect(config.connectors[0]).to.containSubset({
                 params: {testType: "withdrawal"},
                 name: "tes"
@@ -101,7 +101,7 @@ describe("Core functions", function () {
             expect(config.connectors[0]).to.have.property("class");
         });
 
-        it("loading monitors", function () {
+        it("loading monitors", () => {
             expect(config.monitors.length).to.equal(8);
 
             expect(config.monitors[0]).to.containSubset({
@@ -158,7 +158,7 @@ describe("Core functions", function () {
                 name: "roa-diff"
             });
 
-            expect(config.monitors[config.monitors.length - 1]).to.containSubset({
+            expect(config.monitors.at(-1)).to.containSubset({
                 channel: "software-update",
                 name: "software-update",
                 params: undefined
@@ -167,7 +167,7 @@ describe("Core functions", function () {
             expect(config.monitors[0]).to.have.property("class");
         });
 
-        it("loading reports", function () {
+        it("loading reports", () => {
             expect(config.reports[0]).to.containSubset({
                 channels: ["hijack", "newprefix", "visibility", "rpki", "roa", "misconfiguration", "path"],
                 params: {}
@@ -176,7 +176,7 @@ describe("Core functions", function () {
             expect(config.reports[0]).to.have.property("class");
         });
 
-        it("rpki config", function () {
+        it("rpki config", () => {
             expect(config.rpki).to.containSubset({
                 vrpProvider: "ntt",
                 refreshVrpListMinutes: 15,
@@ -185,11 +185,11 @@ describe("Core functions", function () {
         });
     });
 
-    describe("Input loader", function () {
+    describe("Input loader", () => {
         const worker = require("../index");
-        const input = worker.input;
+        const {input} = worker;
 
-        it("loading prefixes", async function () {
+        it("loading prefixes", async () => {
             await eventually(() => expect(input.prefixes.length).to.equal(15)); // The prefixes are loaded after the boot
 
             expect(JSON.parse(JSON.stringify(input))).to.containSubset({
@@ -320,52 +320,40 @@ describe("Core functions", function () {
         }).timeout(20000);
     });
 
-    describe("Logging", function () {
+    describe("Logging", () => {
         const worker = require("../index");
-        const config = worker.config;
-        const logger = worker.logger;
+        const {config} = worker;
+        const {logger} = worker;
 
-        it("errors logging on the right file", function (done) {
+        it("errors logging on the right file", async () => {
             const message = "Test message";
             logger.log({
                 level: "error",
-                message: message
+                message
             });
 
-            const file = volume + config.logging.directory + "/error-" + moment().format("YYYY-MM-DD") + ".log";
-            readLastLines.read(file, 1).then(line => {
-                const lineMessage = line.split(" ").slice(2, 4).join(" ").trim();
-
-                expect(lineMessage).to.equal(message);
-                done();
-            });
+            const file = `${volume}${config.logging.directory}/error-${moment().format("YYYY-MM-DD")}.log`;
+            const line = await readLastLines.read(file, 1);
+            expect(line.split(" ").slice(2, 4).join(" ").trim()).to.equal(message);
         }).timeout(20000);
 
-        it("reports logging on the right file", function (done) {
+        it("reports logging on the right file", async () => {
             const message = "Test message";
             logger.log({
                 level: "verbose",
-                message: message
+                message
             });
 
-            const file = volume + config.logging.directory + "/reports-" + moment().format("YYYY-MM-DD") + ".log";
-            readLastLines.read(file, 1).then(line => {
-                const lineMessage = line.split(" ").slice(2, 5).join(" ").trim();
-                expect(lineMessage).to.equal(message);
-                done();
-            });
+            const file = `${volume}${config.logging.directory}/reports-${moment().format("YYYY-MM-DD")}.log`;
+            const line = await readLastLines.read(file, 1);
+            expect(line.split(" ").slice(2, 5).join(" ").trim()).to.equal(message);
         }).timeout(20000);
 
-        it("write pid file", function (done) {
-            const file = config.pidFile;
-            expect("bgpalerter.pid").to.equal(file);
+        it("write pid file", async () => {
+            expect(config.pidFile).to.equal("bgpalerter.pid");
 
-            if (file) {
-                readLastLines.read(file, 1).then(line => {
-                    expect(parseInt(line)).to.equal(process.pid);
-                    done();
-                });
-            }
+            const line = await readLastLines.read(config.pidFile, 1);
+            expect(Number.parseInt(line, 10)).to.equal(process.pid);
         });
     });
 });

@@ -41,19 +41,19 @@ export default class ConnectorFactory {
         this.connectors = {};
     }
 
-    getConnector = (name: string) => {
-        return this.connectors[name];
-    };
+    getConnector = (name: string) => this.connectors[name];
 
-    getConnectors = () => {
-        return Object.keys(this.connectors).map(name => this.connectors[name]!);
-    };
+    getConnectors = () => Object.values(this.connectors);
 
     loadConnectors = () => {
         const connectors = Object.keys(this.connectors);
         if (connectors.length === 0) {
             for (const connector of env.config.connectors) {
-                this.connectors[connector.name] = new connector.class(connector.name, connector.params || {}, env);
+                this.connectors[connector.name] = new connector.class(
+                    connector.name,
+                    (connector.params || {}) as never,
+                    env
+                );
             }
         }
     };
@@ -69,7 +69,7 @@ export default class ConnectorFactory {
         connector.onConnect(message => {
             logger.log({
                 level: "info",
-                message: message
+                message
             });
         });
 
@@ -82,7 +82,7 @@ export default class ConnectorFactory {
             } else {
                 logger.log({
                     level: "info",
-                    message: connector.name + " disconnected"
+                    message: `${connector.name} disconnected`
                 });
             }
         });
@@ -105,8 +105,8 @@ export default class ConnectorFactory {
             if (connectors.length === 0) {
                 reject(new Error("No connections available"));
             } else {
-                const calls = connectors.map(connector => {
-                    return this._connectConnector(connector)
+                const calls = connectors.map(connector =>
+                    this._connectConnector(connector)
                         .then(() => {
                             connector.subscribe(params);
                         })
@@ -117,8 +117,8 @@ export default class ConnectorFactory {
                                     message: error
                                 });
                             }
-                        });
-                });
+                        })
+                );
 
                 resolve(Promise.all(calls));
             }

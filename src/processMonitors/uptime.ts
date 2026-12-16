@@ -51,15 +51,11 @@ export default class Uptime {
     getCurrentStatus = () => {
         const connectors = this.connectors
             .getConnectors()
-            .filter(connector => {
-                return connector.constructor.name !== "ConnectorSwUpdates";
-            })
-            .map(connector => {
-                return {
-                    name: connector.constructor.name,
-                    connected: connector.connected
-                };
-            });
+            .filter(connector => connector.constructor.name !== "ConnectorSwUpdates")
+            .map(connector => ({
+                name: connector.constructor.name,
+                connected: connector.connected
+            }));
 
         const disconnected = connectors.some(connector => !connector.connected);
         const rpki = env.rpki.getStatus();

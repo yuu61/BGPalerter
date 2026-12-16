@@ -1,17 +1,15 @@
 import md5 from "md5";
 import type axiosInstance from "redaxios";
 import type {Options, Response} from "redaxios";
-
-export type HttpClient = (params: Options) => Promise<Response<any>>;
+import {isDefined} from "./helpers";
 
 const attempts: Record<string, number> = {};
 const numAttempts = 2;
 
-const retry = (sendRequest: HttpClient, error: unknown, params: Options, key: string): Promise<Response<any>> =>
+const retry = <T>(sendRequest: HttpClient, error: unknown, params: Options, key: string): Promise<Response<T>> =>
     new Promise((resolve, reject) => {
         setTimeout(() => {
-            attempts[key] = attempts[key] || 0;
-            attempts[key]++;
+            attempts[key] = (attempts[key] || 0) + 1;
             if (attempts[key] <= numAttempts) {
                 resolve(sendRequest(params));
             } else {
@@ -21,26 +19,24 @@ const retry = (sendRequest: HttpClient, error: unknown, params: Options, key: st
         }, 2000);
     });
 
+export type HttpClient = <T>(params: Options) => Promise<Response<T>>;
+
 export default function (axios: typeof axiosInstance, userAgent?: string): HttpClient {
     const sendRequest: HttpClient = params =>
         typeof axios.request === "function" ? (axios.request as HttpClient)(params) : axios(params);
 
-    return params => {
+    return <T>(params: Options) => {
         const requestParams = params || {};
-        const headers: Record<string, string> & {common?: string} = {
-            ...((requestParams.headers as Record<string, string>) || {})
-        };
+        // redaxios can serialize headers.common as a literal "common" header.
+        const {common: _common, ...headers} = (requestParams.headers || {}) as Record<string, string>;
 
-        if (userAgent && headers["user-agent"] == null && headers["User-Agent"] == null) {
+        if (userAgent && !isDefined(headers["user-agent"] ?? headers["User-Agent"])) {
             headers["user-agent"] = userAgent;
         }
 
-        if (headers["accept-encoding"] == null && headers["Accept-Encoding"] == null) {
+        if (!isDefined(headers["accept-encoding"] ?? headers["Accept-Encoding"])) {
             headers["accept-encoding"] = "gzip";
         }
-
-        // redaxios can serialize headers.common as a literal "common" header.
-        delete headers.common;
 
         const enrichedParams = {
             ...requestParams,
@@ -48,8 +44,8 @@ export default function (axios: typeof axiosInstance, userAgent?: string): HttpC
         };
         const key = md5(JSON.stringify(enrichedParams));
 
-        return sendRequest(enrichedParams)
-            .catch(error => retry(sendRequest, error, enrichedParams, key))
+        return sendRequest<T>(enrichedParams)
+            .catch(error => retry<T>(sendRequest, error, enrichedParams, key))
             .then(response => {
                 delete attempts[key];
                 return response;

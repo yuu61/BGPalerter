@@ -34,17 +34,17 @@ const chai = require("chai");
 const chaiSubset = require("chai-subset");
 const axios = require("redaxios");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
 const asyncTimeout = 20000;
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
-describe("Uptime Monitor", function () {
+describe("Uptime Monitor", () => {
     const worker = require("../index");
-    const config = worker.config;
+    const {config} = worker;
 
-    it("uptime config", function () {
+    it("uptime config", () => {
         expect(config.processMonitors[0]).to.containSubset({
             params: {
                 useStatusCodes: true
@@ -52,19 +52,14 @@ describe("Uptime Monitor", function () {
         });
     });
 
-    it("API format and header", function (done) {
-        axios({
+    it("API format and header", async () => {
+        const response = await axios({
             method: "get",
             responseType: "json",
-            url: `http://localhost:8011/status`
-        })
-            .then(data => {
-                expect(data.status).to.equal(200);
-                expect(data.data.warning).to.equal(false);
-                done();
-            })
-            .catch(error => {
-                console.log(error);
-            });
+            url: "http://localhost:8011/status"
+        });
+
+        expect(response.status).to.equal(200);
+        expect(response.data.warning).to.equal(false);
     }).timeout(asyncTimeout);
 });

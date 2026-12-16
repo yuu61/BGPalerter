@@ -44,9 +44,7 @@ export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
         // nothing
     };
 
-    override filter = (message: Message): message is SoftwareUpdate => {
-        return message.type === "software-update";
-    };
+    override filter = (message: Message): message is SoftwareUpdate => message.type === "software-update";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<SoftwareUpdate>>) => {
         const message = alerts[0].matchedMessage;
@@ -55,7 +53,7 @@ export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
     };
 
     override monitor = (message: SoftwareUpdate) =>
-        new Promise((resolve, reject) => {
+        new Promise((resolve, _reject) => {
             this.publishAlert(
                 "software-update",
                 "bgpalerter",

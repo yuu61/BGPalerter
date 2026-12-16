@@ -41,7 +41,7 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 3;
         this.updateMonitoredResources();
     }
 
@@ -49,16 +49,13 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
         this.monitored = this.input.getMonitoredMoreSpecifics();
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement";
-    };
+    override filter = (message: Message): message is Announcement => message.type === "announcement";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const message = alerts[0].matchedMessage;
-            const matchedRule = alerts[0].matchedRule;
+            const {matchedMessage: message, matchedRule} = alerts[0];
 
             return `A new prefix ${message.prefix} is announced by ${message.originAS}. It is a more specific of ${matchedRule.prefix} (${matchedRule.description}). Maybe you need to update your BGPalerter prefix list.`;
         }
@@ -77,7 +74,7 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
                 !ipUtils._isEqualPrefix(matchedRule.prefix, messagePrefix)
             ) {
                 this.publishAlert(
-                    message.originAS.getId() + "-" + message.prefix,
+                    `${message.originAS.getId()}-${message.prefix}`,
                     matchedRule.asn.getId(),
                     matchedRule,
                     message,

@@ -22,7 +22,7 @@ export default class LossyBuffer {
     }
 
     sendData = () => {
-        if (this.callback && this.buffer.length) {
+        if (this.callback && this.buffer.length > 0) {
             this.callback(this.buffer);
             this.buffer = [];
         }

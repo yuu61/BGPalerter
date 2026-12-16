@@ -1,4 +1,4 @@
-import _ws from "ws";
+import Ws from "ws";
 import PubSub from "../utils/pubSub";
 import brembo from "brembo";
 import {v4 as uuidv4} from "uuid";
@@ -14,13 +14,13 @@ export default class WebSocket {
     declare pubsub: PubSub;
     declare host: string;
     declare options: WebSocketOptions;
-    declare ws: _ws | null;
+    declare ws: Ws | null;
     declare alive: boolean;
     declare pingInterval: number;
     declare reconnectSeconds: number;
     declare connectionDelay: number;
     declare openConnectionTimeoutSeconds: number;
-    declare lastPingReceived: number | null;
+    declare lastPingReceived: number;
     declare connectionId?: string;
     declare pingIntervalTimer?: NodeJS.Timeout | null;
     declare connectTimeout?: NodeJS.Timeout | null;
@@ -36,7 +36,7 @@ export default class WebSocket {
         this.reconnectSeconds = options.reconnectSeconds ? options.reconnectSeconds * 1000 : 30000;
         this.connectionDelay = 8000;
         this.openConnectionTimeoutSeconds = 40000;
-        this.lastPingReceived = null;
+        this.lastPingReceived = 0; // Set by _startPing()
 
         nodeCleanup(() => {
             if (this.ws) {
@@ -64,7 +64,7 @@ export default class WebSocket {
         const nPings = 6;
         if (this.ws) {
             this._ping();
-            if (this.lastPingReceived! + this.pingInterval * nPings < Date.now()) {
+            if (this.lastPingReceived + this.pingInterval * nPings < Date.now()) {
                 this._publishError(`The WebSocket client didn't receive ${nPings} pings. Disconnecting.`);
                 this.disconnect();
                 this.connect();
@@ -84,14 +84,15 @@ export default class WebSocket {
 
     _connect = () => {
         this.connectionId = uuidv4();
-        const url = brembo.build(this.host.split("?")[0]!, {
+        const [baseUrl = ""] = this.host.split("?");
+        const url = brembo.build(baseUrl, {
             params: {
                 ...brembo.parse(this.host).params,
                 connection: this.connectionId
             }
         });
 
-        this.ws = new _ws(url, this.options);
+        this.ws = new Ws(url, this.options);
         this.setOpenTimeout(true);
 
         this.ws.on("message", data => {
@@ -116,9 +117,9 @@ export default class WebSocket {
         this._startPing();
     };
 
-    send = (data: string) => {
-        return new Promise<void>((resolve, reject) => {
-            if (!this.ws || this.ws.readyState !== _ws.OPEN) {
+    send = (data: string) =>
+        new Promise<void>((resolve, reject) => {
+            if (!this.ws || this.ws.readyState !== Ws.OPEN) {
                 return reject(new Error("WebSocket is not open"));
             }
             try {
@@ -128,7 +129,6 @@ export default class WebSocket {
                 reject(error);
             }
         });
-    };
 
     connect = () => {
         if (this.ws) {
@@ -169,17 +169,19 @@ export default class WebSocket {
         }
         this.setOpenTimeout(false);
 
+        const {ws} = this;
+        if (!ws) {
+            return;
+        }
+
         try {
-            // If there is no ws, the first line throws and there is nothing to disconnect
-            this.ws!.removeAllListeners("message");
-            this.ws!.removeAllListeners("close");
-            this.ws!.removeAllListeners("error");
-            this.ws!.removeAllListeners("open");
-            this.ws!.removeAllListeners("pong");
-            this.ws!.on("error", () => {
+            for (const event of ["message", "close", "error", "open", "pong"]) {
+                ws.removeAllListeners(event);
+            }
+            ws.on("error", () => {
                 // If the connection is still opening, terminate() emits an error. Without a listener, it would stop the process
             });
-            this.ws!.terminate();
+            ws.terminate();
             this.ws = null;
             this.alive = false;
             if (this.pingIntervalTimer) {
@@ -191,5 +193,5 @@ export default class WebSocket {
         }
     };
 
-    on = (event: string, callback: (data: any) => void) => this.pubsub.subscribe(event, callback);
+    on = <T>(event: string, callback: (data: T) => void) => this.pubsub.subscribe(event, callback);
 }

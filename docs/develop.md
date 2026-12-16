@@ -36,8 +36,9 @@ The source code is written in TypeScript, the tests are in JavaScript. Babel rem
 
 Biome formats and checks the `.ts` and `.js` files, the configuration is in `biome.jsonc`. The CI fails if there are errors or warnings.
 
-* The reason why a rule is not enabled is written next to it in `biome.jsonc`.
-* If a rule is wrong only in one place, use `// biome-ignore <rule>: <reason>` instead of disabling it.
+* All the stable rules are enabled as errors, except for the ones turned off in `biome.jsonc`. The reason is written next to each of them.
+* If a rule reports a problem, fix the code. Use `// biome-ignore <rule>: <reason>` only if the code cannot be written in another way.
+* If a rule would need many suppressions, or if it only makes the code more complex without making it safer, turn it off in `biome.jsonc` and write the reason.
 * To merge the changes of the original repository, use `git merge -Xignore-cr-at-eol`. Many of its files have CRLF line endings, while here the `.ts` and `.js` files have LF: without the option, almost every change is a conflict.
 * Review the fixes before using `--unsafe`: some of them change the behavior (e.g., the ones replacing `==` and `isNaN`).
 

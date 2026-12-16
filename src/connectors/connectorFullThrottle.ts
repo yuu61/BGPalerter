@@ -127,71 +127,50 @@ export default class ConnectorFullThrottle extends Connector {
     }
 
     static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
-        if (message.type === "ris_message") {
-            message = message.data;
-            const components: BgpMessage[] = [];
-            const announcements = message["announcements"] || [];
-            const withdrawals = message["withdrawals"] || [];
-            const aggregator = message["aggregator"] || null;
-            const peer = message["peer"];
+        if (message.type !== "ris_message") {
+            return;
+        }
 
-            for (const announcement of announcements) {
-                const nextHop = announcement["next_hop"];
-                const prefixes = announcement["prefixes"] || [];
-                const path = new Path(message["path"]!.map(i => new AS(i)));
-                const originAS = path.getLast()!;
+        const update = message.data;
+        const aggregator = update["aggregator"] || null;
+        const peer = update["peer"];
+        const path = new Path((update["path"] || []).map(i => new AS(i)));
+        const originAS = path.getLast() as AS; // All the updates above have a path
 
-                for (const prefix of prefixes) {
-                    components.push({
+        return [
+            ...(update["announcements"] || []).flatMap(announcement =>
+                (announcement["prefixes"] || []).map(
+                    (prefix): BgpMessage => ({
                         type: "announcement",
                         prefix,
                         peer,
                         path,
                         originAS,
-                        nextHop,
+                        nextHop: announcement["next_hop"],
                         aggregator
-                    });
-                }
-            }
-
-            for (const prefix of withdrawals) {
-                components.push({
-                    type: "withdrawal",
-                    prefix,
-                    peer
-                });
-            }
-
-            return components;
-        }
-
-        return undefined;
+                    })
+                )
+            ),
+            ...(update["withdrawals"] || []).map((prefix): BgpMessage => ({type: "withdrawal", prefix, peer}))
+        ];
     };
 
-    override connect = () =>
-        new Promise((resolve, reject) => {
-            resolve(true);
-        });
+    override connect = () => Promise.resolve(true);
 
-    override subscribe = (params: Input) =>
-        new Promise((resolve, reject) => {
-            resolve(true);
-            this._startStream();
-        });
+    override subscribe = (_params: Input) => {
+        this._startStream();
+
+        return Promise.resolve(true);
+    };
 
     _startStream = () => {
         setInterval(() => {
             // just create a huge amount of useless messages
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
-            this.updates.forEach(this._message);
+            for (const updates of Array.from({length: 10}, () => this.updates)) {
+                for (const update of updates) {
+                    this._message(update);
+                }
+            }
         }, 2);
     };
 }

@@ -1,9 +1,9 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Env, NonEmptyArray} from "../types";
+import type {Alert, Announcement, Env, NonEmptyArray} from "../types";
 
-export default class monitorPassthrough extends Monitor<any> {
+export default class MonitorPassthrough extends Monitor<Partial<Announcement>> {
     declare count: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
@@ -15,21 +15,18 @@ export default class monitorPassthrough extends Monitor<any> {
         // nothing
     };
 
-    override filter = () => {
-        return true;
-    };
+    override filter = () => true;
 
-    override squashAlerts = (alerts: NonEmptyArray<Alert>) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Partial<Announcement>>>) => {
         const item = alerts[0].matchedMessage;
         return `type:${item.type} timestamp:${alerts[0].timestamp} prefix:${item.prefix} peer:${item.peer} path:${item.path} nextHop:${item.nextHop} aggregator:${item.aggregator}`;
     };
 
-    override monitor = (message: any) =>
-        new Promise((resolve, reject) => {
-            const prefix = message.prefix;
+    override monitor = (message: Partial<Announcement>) =>
+        new Promise(resolve => {
             this.publishAlert(
                 this.count,
-                prefix,
+                message.prefix as string,
                 {
                     prefix: "0.0.0.0/0",
                     asn: "1234",
@@ -39,7 +36,7 @@ export default class monitorPassthrough extends Monitor<any> {
                 {}
             );
 
-            this.count++;
+            this.count += 1;
 
             resolve(true);
         });

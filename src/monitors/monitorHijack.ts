@@ -43,7 +43,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 2;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 2;
         this.updateMonitoredResources();
     }
 
@@ -51,9 +51,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement";
-    };
+    override filter = (message: Message): message is Announcement => message.type === "announcement";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, RpkiResult>>) => {
         const peers = this.getPeers(alerts);
@@ -79,7 +77,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         if (!result.valid) {
             this.publishAlert(
-                message.originAS.getId() + "-" + message.prefix,
+                `${message.originAS.getId()}-${message.prefix}`,
                 (matchedRule.asn as AS).getId(),
                 matchedRule,
                 message,
@@ -93,7 +91,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
         for (const matchedRule of matchedRules) {
-            if (!matchedRule.ignore && !matchedRule.asn.includes(message.originAS)) {
+            if (!(matchedRule.ignore || matchedRule.asn.includes(message.originAS))) {
                 this.validate(message, matchedRule);
             }
         }

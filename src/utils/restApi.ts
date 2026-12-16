@@ -57,11 +57,10 @@ export default class RestApi {
     addUrl = (url: string, callback: RequestHandler): Promise<void> => {
         if (this.urls[url]) {
             return Promise.reject("The URL for the REST API already exists and cannot be replaced");
-        } else {
-            this.urls[url] = callback;
-            return this._startServer().then(() => {
-                this.server!.get(url, this.urls[url]!);
-            });
         }
+        this.urls[url] = callback;
+        return this._startServer().then(() => {
+            this.server?.get(url, callback);
+        });
     };
 }

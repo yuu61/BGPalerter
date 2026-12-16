@@ -31,29 +31,26 @@
  */
 
 const chai = require("chai");
-const fs = require("fs");
+const fs = require("node:fs");
 const chaiSubset = require("chai-subset");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
+const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 const asyncTimeout = 120000;
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
 // Prepare test environment
-if (!fs.existsSync(volume)) {
-    fs.mkdirSync(volume, {recursive: true});
-} else {
-    fs.rmSync(volume, {recursive: true});
-    fs.mkdirSync(volume, {recursive: true});
-}
-fs.copyFileSync("tests/dump_tests/config.test.yml", volume + "config.test.yml");
-fs.copyFileSync("tests/dump_tests/prefixes.test.yml", volume + "prefixes.test.yml");
+fs.rmSync(volume, {recursive: true, force: true});
+fs.mkdirSync(volume, {recursive: true});
+fs.copyFileSync("tests/dump_tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/dump_tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
 
-describe("Alerting", function () {
-    it("RIS dump test", function (done) {
+describe("Alerting", () => {
+    it("RIS dump test", async () => {
         const worker = require("../../index");
-        const pubSub = worker.pubSub;
+        const {pubSub} = worker;
 
         const expectedData = {
             "3333-193.0.20.0/23": {
@@ -70,30 +67,10 @@ describe("Alerting", function () {
             }
         };
 
-        let dumpTestCompleted = false;
-        pubSub.subscribe("hijack", function (message, type) {
-            try {
-                if (!dumpTestCompleted) {
-                    message = JSON.parse(JSON.stringify(message));
-                    const id = message.id;
+        const alerts = collectAlerts(pubSub, "hijack");
 
-                    expect(Object.keys(expectedData).includes(id)).to.equal(true);
-                    expect(expectedData[id] != null).to.equal(true);
-
-                    expect(message).to.containSubset(expectedData[id]);
-
-                    delete expectedData[id];
-                    if (Object.keys(expectedData).length === 0) {
-                        setTimeout(() => {
-                            dumpTestCompleted = true;
-                            done();
-                        }, 1000);
-                    }
-                }
-            } catch (error) {
-                dumpTestCompleted = true;
-                done(error);
-            }
-        });
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
     }).timeout(asyncTimeout);
 });

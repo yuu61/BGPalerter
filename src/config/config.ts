@@ -6,7 +6,7 @@ export default class Config {
 
     declare default: UserConfig;
 
-    constructor(params?: unknown) {
+    constructor(_params?: unknown) {
         this.default = {
             configVersion: Config.configVersion,
             environment: "production",
@@ -159,7 +159,7 @@ export default class Config {
     }
 
     downloadDefault = () => {
-        return axios<any>({
+        return axios<string>({
             url: "https://raw.githubusercontent.com/nttgin/BGPalerter/main/config.yml.example",
             method: "GET",
             responseType: "blob" // important

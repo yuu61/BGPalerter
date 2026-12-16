@@ -23,7 +23,7 @@ export interface LogEntry {
 }
 
 export interface Logger {
-    log(entry: LogEntry): void;
+    log: (entry: LogEntry) => void;
 }
 
 // Messages, produced by the transform method of the connectors
@@ -107,8 +107,8 @@ export interface PrefixRule {
 
 export interface ASRule {
     group?: string | string[];
-    upstreams?: number[] | null;
-    downstreams?: number[] | null;
+    upstreams?: number | string | (number | string)[] | null;
+    downstreams?: number | string | (number | string)[] | null;
 }
 
 export interface PrefixListOptions {
@@ -146,7 +146,7 @@ export interface MatchedRule {
     path?: PathRule | PathRule[];
 }
 
-export interface Alert<M = any, E = any> {
+export interface Alert<M = unknown, E = unknown> {
     timestamp: number;
     affected: string | number;
     matchedRule: MatchedRule;
@@ -169,7 +169,7 @@ export interface AlertGroup {
 
 // Configuration
 
-export type ModuleParams = Record<string, any>;
+export type ModuleParams = Record<string, unknown>;
 
 export interface ModuleDefinition {
     file: string;
@@ -242,7 +242,7 @@ export interface UserConfig {
     monitors: MonitorDefinition[];
     reports: ReportDefinition[];
     processMonitors?: ModuleDefinition[];
-    monitoredPrefixesFiles: string[];
+    monitoredPrefixesFiles?: string[];
     groupsFile?: string;
     notificationIntervalSeconds: number;
     alertOnlyOnce?: boolean;
@@ -287,20 +287,14 @@ export interface Env {
 // Constructors of the pluggable components
 
 export interface ConnectorConstructor {
-    new (name: string, params: any, env: Env): Connector;
+    new (name: string, params: never, env: Env): Connector; // Each connector declares its own params
 
-    transform(message: any): Message[] | undefined;
+    transform: (message: never) => Message[] | undefined;
 }
 
-export type MonitorConstructor = new (
-    name: string,
-    channel: string,
-    params: any,
-    env: Env,
-    input: Input
-) => Monitor<any, any>;
+export type MonitorConstructor = new (name: string, channel: string, params: never, env: Env, input: Input) => Monitor;
 
-export type ReportConstructor = new (channels: string[], params: any, env: Env) => Report;
+export type ReportConstructor = new (channels: string[], params: never, env: Env) => Report;
 
 export type ConfigConnectorConstructor = new () => Pick<Config, "retrieve">;
 

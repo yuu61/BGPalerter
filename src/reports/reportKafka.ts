@@ -32,6 +32,7 @@
 
 import Report from "./report";
 import {Kafka, logLevel} from "kafkajs";
+import {isDefined} from "../utils/helpers";
 import type {Producer} from "kafkajs";
 import type {ReportParams} from "./report";
 import type {AlertGroup, Env} from "../types";
@@ -58,7 +59,7 @@ export default class ReportKafka extends Report {
         this.clientId = env.clientId;
         this.producer = null;
         this.connected = false;
-        this.host = [this.params.host || "localhost", this.params.port].filter(i => i != null).join(":");
+        this.host = [this.params.host || "localhost", this.params.port].filter(isDefined).join(":");
         this.topics = this.params.topics;
         this.connecting = null;
     }
@@ -68,12 +69,11 @@ export default class ReportKafka extends Report {
         if (!topic) {
             this.logger.log({
                 level: "error",
-                message: "No topic available for alert channel: " + channel
+                message: `No topic available for alert channel: ${channel}`
             });
             return false;
-        } else {
-            return topic;
         }
+        return topic;
     };
 
     _connectToKafka = () => {
@@ -94,7 +94,7 @@ export default class ReportKafka extends Report {
                 .catch(error => {
                     this.logger.log({
                         level: "error",
-                        message: "Kafka connector error: " + error
+                        message: `Kafka connector error: ${error}`
                     });
                 });
         }
@@ -102,22 +102,19 @@ export default class ReportKafka extends Report {
         return this.connecting;
     };
 
-    _getPayload = (topic: string, channel: string, message: AlertGroup) => {
-        return {
-            topic: topic,
-            messages: [{value: JSON.stringify(message)}],
-            key: channel,
-            attributes: 1,
-            timestamp: Date.now()
-        };
-    };
+    _getPayload = (topic: string, channel: string, message: AlertGroup) => ({
+        topic,
+        messages: [{value: JSON.stringify(message)}],
+        key: channel,
+        attributes: 1,
+        timestamp: Date.now()
+    });
 
-    override report = (channel: string, content: AlertGroup) => {
-        return this._connectToKafka()
+    override report = (channel: string, content: AlertGroup) =>
+        this._connectToKafka()
             .then(() => {
                 const topic = this._getTopic(channel);
-                return this.producer! // Created by _connectToKafka
-                    .send(this._getPayload(topic as string, channel, content));
+                return this.producer?.send(this._getPayload(topic as string, channel, content));
             })
             .catch(error => {
                 this.logger.log({
@@ -125,5 +122,4 @@ export default class ReportKafka extends Report {
                     message: error
                 });
             });
-    };
 }

@@ -40,46 +40,38 @@ import type {AlertGroup, Env} from "../types";
 export interface ReportMatrixParams extends ReportParams {
     homeserverUrl: string;
     accessToken: string;
-    roomIds: Record<string, string>;
+    roomIds?: Record<string, string>;
 }
 
-export default class reportMatrix extends ReportHTTP {
+export default class ReportMatrix extends ReportHTTP {
     declare roomIds: Record<string, string>;
 
     constructor(channels: string[], params: ReportMatrixParams, env: Env) {
         const hooks: Record<string, string> = {};
 
-        for (const userGroup in params?.roomIds ?? []) {
-            hooks[userGroup] = brembo.build(params?.homeserverUrl, {
-                path: [
-                    "_matrix",
-                    "client",
-                    "v3",
-                    "rooms",
-                    encodeURIComponent(params.roomIds[userGroup]!),
-                    "send",
-                    "m.room.message"
-                ]
+        for (const [userGroup, roomId] of Object.entries(params.roomIds ?? {})) {
+            hooks[userGroup] = brembo.build(params.homeserverUrl, {
+                path: ["_matrix", "client", "v3", "rooms", encodeURIComponent(roomId), "send", "m.room.message"]
             });
         }
 
         const matrixParams: ReportHTTPParams = {
             headers: {
                 "Content-Type": "application/json",
-                Authorization: "Bearer " + params.accessToken
+                Authorization: `Bearer ${params.accessToken}`
             },
             isTemplateJSON: true,
             showPaths: params.showPaths,
-            hooks: hooks,
+            hooks,
             name: "reportMatrix",
             method: "put",
             templates: {}
         };
 
         super(channels, matrixParams, env);
-        this.roomIds = params.roomIds;
+        this.roomIds = params.roomIds ?? {};
 
-        if (!params.homeserverUrl || !params.accessToken) {
+        if (!(params.homeserverUrl && params.accessToken)) {
             this.logger.log({
                 level: "error",
                 message: `${this.name} reporting is not enabled: homeserverUrl and accessToken are required`
@@ -87,7 +79,7 @@ export default class reportMatrix extends ReportHTTP {
             this.enabled = false;
         }
 
-        if (!params.roomIds || !params.roomIds["default"]) {
+        if (!this.roomIds["default"]) {
             this.logger.log({
                 level: "error",
                 message: `${this.name} reporting is not enabled: no default room id provided`
@@ -96,18 +88,17 @@ export default class reportMatrix extends ReportHTTP {
         }
     }
 
-    override getUserGroup = (group: string | string[]): string => {
-        const transactionId = uuidv4();
+    override getUserGroup = (group: string | string[]): string | undefined => {
         const groups = this.params.hooks || this.params.userGroups || {};
         const baseUrl = groups[group as string] || groups["default"];
 
-        return brembo.build(baseUrl, {path: [transactionId]});
+        // The last part is the transaction id
+        return baseUrl && brembo.build(baseUrl, {path: [uuidv4()]});
     };
 
-    override getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
-        return JSON.stringify({
+    override getTemplate = (_group: string | string[], _channel: string, _content: AlertGroup) =>
+        JSON.stringify({
             msgtype: "m.text",
             body: "${summary}${markDownUrl}"
         });
-    };
 }

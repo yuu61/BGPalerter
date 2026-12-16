@@ -30,116 +30,123 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 import type {Logger} from "../../types";
 
-const templateHijack =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Monitored prefix:     ${prefix}\n\
-Prefix Description:   ${description}\n\
-Usually announced by: ${asn}\n\
-Event type:           ${type}\n\
-Now announced by:     ${neworigin}\n\
-Now announced with:   ${newprefix}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-Detected by peers:    ${peers}\n\
-See in BGPlay:        ${bgplay}\n\
-\n\
-Top ${pathNumber} most used AS paths:\n\
-${paths}";
+const templateHijack = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Monitored prefix:     ${prefix}",
+    "Prefix Description:   ${description}",
+    "Usually announced by: ${asn}",
+    "Event type:           ${type}",
+    "Now announced by:     ${neworigin}",
+    "Now announced with:   ${newprefix}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "Detected by peers:    ${peers}",
+    "See in BGPlay:        ${bgplay}",
+    "",
+    "Top ${pathNumber} most used AS paths:",
+    "${paths}"
+].join("\n");
 
-const templateNewPrefix =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Monitored prefix:     ${prefix}\n\
-Prefix Description:   ${description}\n\
-Usually announced by: ${asn}\n\
-Event type:           ${type}\n\
-Detected new prefix:  ${newprefix}\n\
-Announced by:         ${neworigin}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-Detected by peers:    ${peers}\n\
-See in BGPlay:        ${bgplay}";
+const templateNewPrefix = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Monitored prefix:     ${prefix}",
+    "Prefix Description:   ${description}",
+    "Usually announced by: ${asn}",
+    "Event type:           ${type}",
+    "Detected new prefix:  ${newprefix}",
+    "Announced by:         ${neworigin}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "Detected by peers:    ${peers}",
+    "See in BGPlay:        ${bgplay}"
+].join("\n");
 
-const templatePath =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Event type:           ${type}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-\n\
-\n\
-Top ${pathNumber} triggering AS paths:\n\
-${paths}";
+const templatePath = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Event type:           ${type}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "",
+    "",
+    "Top ${pathNumber} triggering AS paths:",
+    "${paths}"
+].join("\n");
 
 const templateSoftwareUpdate = "${summary}";
 
-const templateVisibility =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Monitored prefix:     ${prefix}\n\
-Prefix Description:   ${description}\n\
-Prefix origin:        ${asn}\n\
-Event type:           ${type}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-Detected by peers:    ${peers}\n\
-See in BGPlay:        ${bgplay}";
+const templateVisibility = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Monitored prefix:     ${prefix}",
+    "Prefix Description:   ${description}",
+    "Prefix origin:        ${asn}",
+    "Event type:           ${type}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "Detected by peers:    ${peers}",
+    "See in BGPlay:        ${bgplay}"
+].join("\n");
 
-const templateMisconfiguration =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Event type:           ${type}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-\n\
-\n\
-Top ${pathNumber} most used AS paths:\n\
-${paths}";
+const templateMisconfiguration = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Event type:           ${type}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "",
+    "",
+    "Top ${pathNumber} most used AS paths:",
+    "${paths}"
+].join("\n");
 
-const templateRPKI =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Event type:           ${type}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC\n\
-See:                  ${rpkiLink}";
+const templateRPKI = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Event type:           ${type}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC",
+    "See:                  ${rpkiLink}"
+].join("\n");
 
-const templateRoa =
-    "${summary}\n\
-\n\
-\n\
-DETAILS:\n\
-------------------------------------------------------\n\
-Event type:           ${type}\n\
-When event started:   ${earliest} UTC\n\
-Last event:           ${latest} UTC";
+const templateRoa = [
+    "${summary}",
+    "",
+    "",
+    "DETAILS:",
+    "------------------------------------------------------",
+    "Event type:           ${type}",
+    "When event started:   ${earliest} UTC",
+    "Last event:           ${latest} UTC"
+].join("\n");
 
 const defaultTemplate = "${summary}";
 
-export default class emailTemplates {
+export default class EmailTemplates {
     declare indexedFiles: Record<string, string>;
 
     constructor(logger: Logger) {
@@ -185,9 +192,9 @@ export default class emailTemplates {
             fs.mkdirSync(directory, {recursive: true});
         }
 
-        templateFiles.forEach(template => {
+        for (const template of templateFiles) {
             try {
-                const file = path.resolve(directory, template.channel + ".txt");
+                const file = path.resolve(directory, `${template.channel}.txt`);
 
                 if (fs.existsSync(file)) {
                     this.indexedFiles[template.channel] = fs.readFileSync(file, "utf8");
@@ -198,13 +205,11 @@ export default class emailTemplates {
             } catch (error) {
                 logger.log({
                     level: "error",
-                    message: "Email template: " + error
+                    message: `Email template: ${error}`
                 });
             }
-        });
+        }
     }
 
-    getTemplate = (channel: string) => {
-        return this.indexedFiles[channel] || defaultTemplate;
-    };
+    getTemplate = (channel: string) => this.indexedFiles[channel] || defaultTemplate;
 }

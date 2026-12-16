@@ -30,13 +30,13 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const originalFetch = global.fetch;
+const originalFetch = globalThis.fetch;
 const downloads = {};
 
 /**
  * Downloads each URL only once. The tests generating a prefix list need always the same data, including a VRP list of more than 100 MB.
  */
-global.fetch = async function (url, options) {
+globalThis.fetch = async (url, options) => {
     downloads[url] ??= originalFetch(url, options).then(async response => ({
         ok: response.ok,
         status: response.status,

@@ -32,23 +32,24 @@
 
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
-const fs = require("fs");
-const expect = chai.expect;
+const fs = require("node:fs");
+const {expect} = chai;
 const asyncTimeout = 100000;
 chai.use(chaiSubset);
 
-global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external-roas.yml";
-global.EXTERNAL_ROA_EXPIRATION_TEST = 2000;
-global.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external-roas.yml";
+globalThis.EXTERNAL_ROA_EXPIRATION_TEST = 2000;
+globalThis.EXTERNAL_DELAY_TEST = 200;
 
 // ROAs before
 fs.copyFileSync("tests/rpki_tests/roas.before.json", "tests/rpki_tests/roas.json");
 
+const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 const worker = require("../../index");
-const pubSub = worker.pubSub;
+const {pubSub} = worker;
 
-describe("RPKI monitoring external", function () {
-    it("ROA diff and expiration - external connector", function (done) {
+describe("RPKI monitoring external", () => {
+    it("ROA diff and expiration - external connector", async () => {
         const expectedData = {
             "disappeared-ripe": {
                 id: "disappeared-ripe",
@@ -109,33 +110,15 @@ describe("RPKI monitoring external", function () {
             }
         };
 
-        let rpkiTestCompletedExternal = false;
-        pubSub.subscribe("roa", function (message, type) {
-            try {
-                if (!rpkiTestCompletedExternal) {
-                    message = JSON.parse(JSON.stringify(message));
-                    const id = message.id;
-
-                    expect(Object.keys(expectedData).includes(id)).to.equal(true);
-                    expect(expectedData[id] != null).to.equal(true);
-                    expect(message).to.containSubset(expectedData[id]);
-                    expect(message).to.contain.keys(["latest", "earliest"]);
-
-                    delete expectedData[id];
-                    if (Object.keys(expectedData).length === 0) {
-                        rpkiTestCompletedExternal = true;
-                        done();
-                    }
-                }
-            } catch (error) {
-                rpkiTestCompletedExternal = true;
-                done(error);
-            }
-        });
+        const alerts = collectAlerts(pubSub, "roa");
 
         setTimeout(() => {
             // ROAs after
             fs.copyFileSync("tests/rpki_tests/roas.after.json", "tests/rpki_tests/roas.json");
-        }, global.EXTERNAL_ROA_EXPIRATION_TEST + 500); // After the first check and, considering the delay of the file watcher, before the second one
+        }, globalThis.EXTERNAL_ROA_EXPIRATION_TEST + 500); // After the first check and, considering the delay of the file watcher, before the second one
+
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
     }).timeout(asyncTimeout);
 });

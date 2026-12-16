@@ -31,31 +31,28 @@
  */
 
 const chai = require("chai");
-const fs = require("fs");
+const fs = require("node:fs");
 const chaiSubset = require("chai-subset");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
 const asyncTimeout = 120000;
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
 // Prepare test environment
-if (!fs.existsSync(volume)) {
-    fs.mkdirSync(volume, {recursive: true});
-} else {
-    fs.rmSync(volume, {recursive: true});
-    fs.mkdirSync(volume, {recursive: true});
-}
-fs.copyFileSync("tests/neighbor_tests/config.test.yml", volume + "config.test.yml");
-fs.copyFileSync("tests/neighbor_tests/prefixes.test.yml", volume + "prefixes.test.yml");
-fs.copyFileSync("tests/neighbor_tests/groups.test.yml", volume + "groups.test.yml");
+fs.rmSync(volume, {recursive: true, force: true});
+fs.mkdirSync(volume, {recursive: true});
+fs.copyFileSync("tests/neighbor_tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/neighbor_tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+fs.copyFileSync("tests/neighbor_tests/groups.test.yml", `${volume}groups.test.yml`);
 
+const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 const worker = require("../../index");
-const pubSub = worker.pubSub;
+const {pubSub} = worker;
 
-describe("Alerting", function () {
-    it("path-neighbors monitoring reporting", function (done) {
+describe("Alerting", () => {
+    it("path-neighbors monitoring reporting", async () => {
         const expectedData = {
             "101-30": {
                 id: "101-30",
@@ -180,31 +177,11 @@ describe("Alerting", function () {
             }
         };
 
-        let pathNeighborsTestcompleted = false;
-        pubSub.subscribe("path-neighbors", (message, type) => {
-            if (!pathNeighborsTestcompleted) {
-                try {
-                    message = JSON.parse(JSON.stringify(message));
-                    const id = message.id;
-
-                    expect(Object.keys(expectedData).includes(id)).to.equal(true);
-                    expect(expectedData[id] != null).to.equal(true);
-                    expect(message).to.containSubset(expectedData[id]);
-                    expect(message).to.contain.keys(["latest", "earliest"]);
-
-                    delete expectedData[id];
-                    if (Object.keys(expectedData).length === 0) {
-                        setTimeout(() => {
-                            pathNeighborsTestcompleted = true;
-                            done();
-                        }, 1000);
-                    }
-                } catch (error) {
-                    pathNeighborsTestcompleted = true;
-                    done(error);
-                }
-            }
-        });
+        const alerts = collectAlerts(pubSub, "path-neighbors");
         pubSub.publish("test-type", "path-neighbors");
+
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
     }).timeout(asyncTimeout);
 });

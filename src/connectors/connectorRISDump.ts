@@ -40,16 +40,16 @@ import type Input from "../inputs/input";
 import type Storage from "../utils/storage";
 import type {Announcement, BgpMessage, Env} from "../types";
 
-export interface ConnectorRISDumpParams extends ConnectorParams {
-    withdrawNotVisible?: boolean;
-}
-
 // An entry of the initial state returned by the RIPEstat bgplay API
 interface DumpEntry {
     target_prefix: string;
     source_id: string;
-    path: number[];
+    path?: number[];
     community: Announcement["communities"];
+}
+
+export interface ConnectorRISDumpParams extends ConnectorParams {
+    withdrawNotVisible?: boolean;
 }
 
 export default class ConnectorRISDump extends Connector {
@@ -67,10 +67,10 @@ export default class ConnectorRISDump extends Connector {
 
         if (this.storage) {
             this.storage
-                .get(`run-${this.name}`)
+                .get<string>(`run-${this.name}`)
                 .then(date => {
                     if (date && !Number.isNaN(Number(date))) {
-                        this.lastRun = moment.unix(parseInt(date)).utc();
+                        this.lastRun = moment.unix(Number.parseInt(date, 10)).utc();
                     }
                 })
                 .catch(error => {
@@ -82,18 +82,46 @@ export default class ConnectorRISDump extends Connector {
         }
     }
 
-    static override transform = (message: BgpMessage) => {
-        return [message];
-    };
+    static override transform = (message: BgpMessage) => [message];
 
-    _shouldDownloadDump = () => {
-        return !this.lastRun || moment().diff(this.lastRun, "hours") > 2;
-    };
+    _shouldDownloadDump = () => !this.lastRun || moment().diff(this.lastRun, "hours") > 2;
 
-    override connect = () =>
-        new Promise((resolve, reject) => {
-            resolve(true);
-        });
+    override connect = () => Promise.resolve(true);
+
+    _publishDump = (dump: DumpEntry[], timestamp: number) => {
+        const sent: Record<string, boolean> = {};
+
+        for (const entry of dump) {
+            const path = new Path((entry.path || []).map(i => new AS(i)));
+            const [, peer] = entry.source_id.split("-"); // The format is <rrc>-<peer>
+            sent[entry.target_prefix] = true;
+            this._message({
+                type: "announcement",
+                prefix: entry.target_prefix,
+                peer: peer as string,
+                path,
+                originAS: path.getLast() as AS, // Assuming that RIPEstat never returns empty paths
+                nextHop: null,
+                aggregator: null,
+                timestamp,
+                communities: entry.community
+            } satisfies Announcement);
+        }
+
+        // This feature is not reachable for now
+        if (this.withdrawNotVisible) {
+            for (const entry of dump) {
+                if (!sent[entry.target_prefix]) {
+                    this._message({
+                        type: "withdrawal",
+                        prefix: entry.target_prefix,
+                        peer: null,
+                        timestamp
+                    });
+                }
+            }
+        }
+    };
 
     _loadResource = (resource: string | AS) => {
         const stop = moment().subtract(2, "hours").utc();
@@ -107,44 +135,14 @@ export default class ConnectorRISDump extends Connector {
             }
         });
 
-        return this.axios({
+        return this.axios<{data?: {initial_state?: DumpEntry[]}}>({
             responseType: "json",
             url
         })
             .then(data => {
-                if (data && data.data && data.data.data && data.data.data.initial_state) {
-                    const dump: DumpEntry[] = data.data.data.initial_state;
-                    const sent: Record<string, boolean> = {};
-
-                    for (const entry of dump) {
-                        const path = new Path((entry.path || []).map(i => new AS(i)));
-                        sent[entry.target_prefix] = true;
-                        this._message({
-                            type: "announcement",
-                            prefix: entry.target_prefix,
-                            peer: entry.source_id.split("-")[1]!, // The format is <rrc>-<peer>
-                            path,
-                            originAS: path.getLast()!, // Assuming that RIPEstat never returns empty paths
-                            nextHop: null,
-                            aggregator: null,
-                            timestamp: stop.valueOf(),
-                            communities: entry.community
-                        } satisfies Announcement);
-                    }
-
-                    if (this.withdrawNotVisible) {
-                        // This feature is not reachable for now
-                        for (const entry of dump) {
-                            if (!sent[entry.target_prefix]) {
-                                this._message({
-                                    type: "withdrawal",
-                                    prefix: entry.target_prefix,
-                                    peer: null,
-                                    timestamp: stop.valueOf()
-                                });
-                            }
-                        }
-                    }
+                const dump = data?.data?.data?.initial_state;
+                if (dump) {
+                    this._publishDump(dump, stop.valueOf());
                 }
             })
             .catch(error => {
@@ -156,27 +154,29 @@ export default class ConnectorRISDump extends Connector {
     };
 
     _subscribe = (input: Input) => {
-        if (this._shouldDownloadDump()) {
-            const asns = input.getMonitoredASns().map(i => i.asn);
-            const prefixes = input
-                .getMonitoredPrefixes()
-                .filter(i => !asns.includes(i.asn))
-                .map(i => i.prefix);
-            const dumps = [...asns, ...prefixes];
-
-            if (dumps.length) {
-                this.storage.set(`run-${this.name}`, moment.utc().unix()).catch(error => {
-                    this.logger.log({
-                        level: "error",
-                        message: error
-                    });
-                });
-
-                return batchPromises(1, dumps, this._loadResource);
-            }
+        if (!this._shouldDownloadDump()) {
+            return;
         }
 
-        return undefined;
+        const asns = input.getMonitoredASns().map(i => i.asn);
+        const prefixes = input
+            .getMonitoredPrefixes()
+            .filter(i => !asns.includes(i.asn))
+            .map(i => i.prefix);
+        const dumps = [...asns, ...prefixes];
+
+        if (dumps.length === 0) {
+            return;
+        }
+
+        this.storage.set(`run-${this.name}`, moment.utc().unix()).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
+            });
+        });
+
+        return batchPromises(1, dumps, this._loadResource);
     };
 
     override subscribe = (input: Input) => {
