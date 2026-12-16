@@ -1,6 +1,14 @@
 {
     "presets": [
-        ["@babel/preset-env", {"modules": "commonjs", "targets": {"node": "22"}}]
+        [
+            "@babel/preset-env",
+            {
+                "modules": "commonjs",
+                "targets": {
+                    "node": "26"
+                }
+            }
+        ]
     ],
     "plugins": [
         "@babel/plugin-transform-async-to-generator"

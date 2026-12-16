@@ -10,7 +10,7 @@ jobs:
       - name: Set up Javascript/Node
         uses: actions/setup-node@v6
         with:
-          node-version: 22.23.5
+          node-version-file: .nvmrc
 
       - name: Check out code
         uses: actions/checkout@v6
@@ -22,14 +22,12 @@ jobs:
           npm install
           npm run build
 
-      # Debian builds with system Babel 7; leftover Babel 8 presets in node_modules would break it
-      - name: Remove node_modules before Debian build
-        run: rm -rf node_modules
-
       - uses: jtdor/build-deb-action@v1
         env:
           DEB_BUILD_OPTIONS: noautodbgsym
         with:
+          # Babel 8 requires Node.js ^22.18 || >=24.11, newer than the one shipped by Debian stable
+          docker-image: node:26.15.0-trixie-slim
           buildpackage-opts: --build=binary --no-sign
           extra-build-deps: git
       - uses: "marvinpinto/action-automatic-releases@latest"
