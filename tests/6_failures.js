@@ -346,6 +346,49 @@ describe("Failures", () => {
         expect(env.errors.length).to.equal(2);
     });
 
+    it("the alerts and the RPKI valid announcements are continuous", async () => {
+        const {AS} = require("../src/model");
+        const Monitor = require("../src/monitors/monitor").default;
+        const MonitorRPKI = require("../src/monitors/monitorRPKI").default;
+        const stored = {};
+        const env = getEnv({persistStatus: true, notificationIntervalSeconds: 60});
+        env.storage = {
+            get: () => Promise.resolve({}),
+            set: (key, value) => {
+                stored[key] = Object.keys(value.sent || value);
+                return Promise.resolve();
+            }
+        };
+        env.rpki = {getStatus: () => ({stale: false}), getMetadata: () => ({})};
+        const input = {onChange: () => null};
+
+        class AnyMonitor extends Monitor {
+            squashAlerts = () => "test";
+        }
+
+        const monitor = new AnyMonitor("any", "hijack", {}, env, input);
+        const monitorRPKI = new MonitorRPKI("rpki", "rpki", {}, env, input);
+        const origin = new AS(64496);
+        await sleep(10);
+
+        // The interval is shorter than the delay before storing the data
+        await batchPromises(1, [...new Array(10).keys()], async i => {
+            const prefix = `192.0.2.${i}/32`;
+            monitor.publishAlert(`alert-${i}`, 64496, {}, {}, {});
+            monitorRPKI._validate({prefix, origin, valid: true}, {prefix, originAS: origin}, {});
+            await sleep(globalThis.EXTERNAL_DELAY_TEST / 4);
+        });
+
+        expect(stored["status-any"]).to.include("alert-0");
+        expect(stored["seen-rpki-valid-announcements"]).to.include("a192_0_2_0_32-64496");
+
+        // Also the last ones are stored
+        await sleep(globalThis.EXTERNAL_DELAY_TEST * 1.5);
+        expect(stored["status-any"].length).to.equal(10);
+        expect(stored["seen-rpki-valid-announcements"].length).to.equal(10);
+        expect(env.errors).to.deep.equal([]);
+    }).timeout(asyncTimeout);
+
     it("reportSyslog has no default template", async () => {
         const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");

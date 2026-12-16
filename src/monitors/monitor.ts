@@ -96,7 +96,7 @@ export default class Monitor<M = Message, E = unknown> {
         checkFadeOffGroups: number;
         fadeOff: number;
     };
-    declare _persistStatusTimer?: NodeJS.Timeout;
+    declare _persistStatusTimer?: NodeJS.Timeout | null;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         this.config = env.config;
@@ -264,11 +264,12 @@ export default class Monitor<M = Message, E = unknown> {
         }
     };
 
+    // A running timer is not restarted: with continuous alerts, the status would never be stored
     _persistStatus = () => {
-        if (this._persistStatusTimer) {
-            clearTimeout(this._persistStatusTimer);
-        }
-        this._persistStatusTimer = setTimeout(this._persistStatusHelper, globalThis.EXTERNAL_DELAY_TEST || 5000);
+        this._persistStatusTimer ??= setTimeout(() => {
+            this._persistStatusTimer = null;
+            this._persistStatusHelper();
+        }, globalThis.EXTERNAL_DELAY_TEST || 5000);
     };
 
     _persistStatusHelper = () => {
