@@ -145,6 +145,7 @@ services:
 After that you have to invoke `sudo docker-compose up -d` and the container should start up. You might want to have a look at the logs by using `sudo docker-compose logs`.
 
 The `uptimeApi` module has to be enabled in `volume/config.yml` as described [here](process-monitors.md).
+In the same file, set `rest.host` to `null`: with the default value (localhost), the API is reachable only from inside the container.
 Now you can monitor `http://127.0.0.1:8011/status` (e.g., in Nagios) to check the status of the BGPalerter monitoring.
 Such API may return a negative result when there is a misconfiguration or when BGPalerter failed to connect to the data repository.
 

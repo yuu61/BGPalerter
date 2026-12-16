@@ -57,7 +57,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
     declare cacheValidPrefixesMs: number;
     declare seenRpkiValidAnnouncementsKey: string;
     declare seenRpkiValidAnnouncements: Record<string, {date: number; rpkiValid: boolean}>;
-    declare seenRpkiValidAnnouncementsTimer?: NodeJS.Timeout;
+    declare seenRpkiValidAnnouncementsTimer?: NodeJS.Timeout | null;
     declare queue: unknown[];
 
     constructor(name: string, channel: string, params: MonitorRPKIParams, env: Env, input: Input) {
@@ -142,7 +142,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         const {prefix, origin, valid} = result;
-        if (this.rpki.getStatus().stale) {
+        if (result.notValidated || this.rpki.getStatus().stale) {
             return;
         }
 
@@ -157,9 +157,11 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
                 rpkiValid: true
             };
 
-            // Store dictionary
-            clearTimeout(this.seenRpkiValidAnnouncementsTimer);
-            this.seenRpkiValidAnnouncementsTimer = setTimeout(this._storeValidAnnouncements, 1000);
+            // Store dictionary. A running timer is not restarted: with continuous announcements, nothing would be stored
+            this.seenRpkiValidAnnouncementsTimer ??= setTimeout(() => {
+                this.seenRpkiValidAnnouncementsTimer = null;
+                this._storeValidAnnouncements();
+            }, globalThis.EXTERNAL_DELAY_TEST || 5000);
         } else if (valid === false) {
             this.publishAlert(key, prefix, matchedRule, message, {
                 rpkiMetadata,

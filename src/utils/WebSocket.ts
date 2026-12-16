@@ -103,6 +103,7 @@ export default class WebSocket {
             this.alive = false;
             this.setOpenTimeout(false);
             this.pubsub.publish("close", data);
+            this.connect(); // Don't wait for the missing pings
         });
         this.ws.on("pong", this._pingReceived);
         this.ws.on("error", message => {

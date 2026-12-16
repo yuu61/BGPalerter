@@ -99,6 +99,10 @@ const selectedBeacons = [
 
 let filteredBeacons = selectedBeacons;
 
+// For IPv6, RIS often adds the link-local address: "2001:db8::1,fe80::1"
+const getNextHop = (nextHop?: string | null): string | undefined =>
+    (nextHop || "").split(",").find(address => ipUtils.isValidIP(address));
+
 const acceptPrefix = (prefix: string, possibleRIS: boolean) =>
     ipUtils.isValidPrefix(prefix) && !(possibleRIS && filteredBeacons.some(p => ipUtils.isEqualPrefix(p, prefix)));
 
@@ -195,26 +199,30 @@ export default class ConnectorRIS extends Connector {
             return withdrawals;
         }
 
-        const announcements = (update["announcements"] || [])
-            .filter(announcement => ipUtils.isValidIP(announcement["next_hop"]))
-            .flatMap(announcement =>
-                (announcement["prefixes"] || [])
-                    .filter(prefix => acceptPrefix(prefix, possibleRIS))
-                    .map(
-                        (prefix): BgpMessage => ({
-                            type: "announcement",
-                            prefix,
-                            peer,
-                            peerAS,
-                            path,
-                            originAS,
-                            nextHop: announcement["next_hop"],
-                            aggregator: update["aggregator"] || null,
-                            timestamp,
-                            communities: update["community"] || []
-                        })
-                    )
-            );
+        const announcements = (update["announcements"] || []).flatMap(announcement => {
+            const nextHop = getNextHop(announcement["next_hop"]);
+
+            if (!nextHop) {
+                return [];
+            }
+
+            return (announcement["prefixes"] || [])
+                .filter(prefix => acceptPrefix(prefix, possibleRIS))
+                .map(
+                    (prefix): BgpMessage => ({
+                        type: "announcement",
+                        prefix,
+                        peer,
+                        peerAS,
+                        path,
+                        originAS,
+                        nextHop,
+                        aggregator: update["aggregator"] || null,
+                        timestamp,
+                        communities: update["community"] || []
+                    })
+                );
+        });
 
         return [...announcements, ...withdrawals];
     };
