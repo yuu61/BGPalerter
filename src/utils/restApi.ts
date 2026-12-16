@@ -3,14 +3,14 @@ import type {Express, RequestHandler} from "express";
 import type {RestConfig} from "../types";
 
 export default class RestApi {
-    static _instance: RestApi;
+    static _instance?: RestApi;
 
     declare params: RestConfig;
     declare port: number;
     declare host: string | null;
     declare enabled: boolean;
     declare urls: Record<string, RequestHandler>;
-    declare server: Express;
+    declare server?: Express;
     declare _serverPromise: Promise<void> | null;
 
     constructor(params: RestConfig) {
@@ -35,7 +35,7 @@ export default class RestApi {
                 try {
                     if (this.port) {
                         this.server = express();
-                        this.server.listen(this.port, this.host || undefined, () => {
+                        this.server.listen(this.port, (this.host || undefined) as string, () => { // Without host, it listens on all the addresses
                             this.enabled = true;
                             resolve();
                         });
@@ -60,7 +60,7 @@ export default class RestApi {
             this.urls[url] = callback;
             return this._startServer()
                 .then(() => {
-                    this.server.get(url, this.urls[url]);
+                    this.server!.get(url, this.urls[url]);
                 });
         }
     };

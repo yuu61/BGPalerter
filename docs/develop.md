@@ -22,6 +22,7 @@ To start development see how to install the source [here](installation.md#runnin
 The source code is written in TypeScript, the tests are in JavaScript. Babel removes the types and generates the JavaScript code, while `tsc` is used only to check the types.
 
 * Use `declare` for class fields without an initial value (e.g., `declare count: number;`). Without it, the field of a subclass overwrites with `undefined` the value set by the constructor of the superclass.
+* `tsc` doesn't check if the fields with `declare` are initialized. If the constructor doesn't set a field, declare it as optional (e.g., `declare timer?: NodeJS.Timeout;`).
 * Use `import type` when you import only types.
 * The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
 

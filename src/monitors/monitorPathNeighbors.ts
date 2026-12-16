@@ -83,8 +83,8 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
 
                     if (left || right) {
                         let match = false;
-                        let side: NeighborExtra["side"] = null;
-                        let id: number | string = null;
+                        let side: NeighborExtra["side"] | null = null;
+                        let id: number | string | null = null;
 
                         if (left && (monitoredAs.upstreams !== undefined && !monitoredAs.upstreams?.includes(left))) {
                             side = "upstream";
@@ -103,7 +103,7 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
                                 monitoredAs.asn.getId(),
                                 monitoredAs,
                                 message,
-                                {side, neighbor: id});
+                                {side, neighbor: id} as NeighborExtra); // Both are set when there is a match
                         }
                     }
                 }

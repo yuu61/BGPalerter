@@ -47,7 +47,7 @@ export interface ConnectorTestParams extends ConnectorParams {
 export default class ConnectorTest extends Connector {
 
     declare params: ConnectorTestParams;
-    declare timer: NodeJS.Timeout;
+    declare timer?: NodeJS.Timeout;
 
     constructor(name: string, params: ConnectorTestParams, env: Env) {
         super(name, params, env);
@@ -116,7 +116,7 @@ export default class ConnectorTest extends Connector {
 
                 return components;
             } catch (error) {
-                throw new Error(`Error during transform (${this.name}): ` + error.message);
+                throw new Error(`Error during transform (${this.name}): ` + (error as Error).message);
             }
         } else if (message.type === "ris_error") {
             throw new Error("Error from RIS: " + message.data.message);
@@ -166,7 +166,7 @@ export default class ConnectorTest extends Connector {
 
         setTimeout(() => {
             this._message(updates[3]);
-        }, this.config.fadeOffSeconds * ((fade) ? 0.5 : 1.5) * 1000); // depending on "fade" it goes in our out of the fading period
+        }, this.config.fadeOffSeconds! * ((fade) ? 0.5 : 1.5) * 1000); // depending on "fade" it goes in our out of the fading period
     };
 
     // Called with the type of test, or with the input by the connector factory

@@ -36,7 +36,7 @@ import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
 import type {AS} from "../model";
 import type {RpkiResult} from "../utils/rpkiUtils";
-import type {Alert, Announcement, Env, MatchedRule, Message} from "../types";
+import type {Alert, Announcement, Env, MatchedRule, Message, MonitoredPrefix} from "../types";
 
 export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
@@ -60,7 +60,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const matchedRule = alerts[0].matchedRule;
+            const matchedRule = alerts[0].matchedRule as MonitoredPrefix;
             const message = alerts[0].matchedMessage;
             const asnText = matchedRule.asn;
 

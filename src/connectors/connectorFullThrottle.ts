@@ -128,8 +128,8 @@ export default class ConnectorFullThrottle extends Connector {
             for (let announcement of announcements) {
                 const nextHop = announcement["next_hop"];
                 const prefixes = announcement["prefixes"] || [];
-                let path = new Path(message["path"].map(i => new AS(i)));
-                let originAS = path.getLast();
+                let path = new Path(message["path"]!.map(i => new AS(i)));
+                let originAS = path.getLast()!;
 
                 for (let prefix of prefixes) {
                     components.push({

@@ -58,7 +58,7 @@ export default class ConnectorRISDump extends Connector {
     declare withdrawNotVisible: boolean;
     declare storage: Storage;
     declare lastRun: moment.Moment | null;
-    declare _timeoutFileChange: NodeJS.Timeout;
+    declare _timeoutFileChange?: NodeJS.Timeout;
 
     constructor(name: string, params: ConnectorRISDumpParams, env: Env) {
         super(name, params, env);
@@ -125,12 +125,12 @@ export default class ConnectorRISDump extends Connector {
                             prefix: entry.target_prefix,
                             peer: entry.source_id.split("-")[1],
                             path,
-                            originAS: path.getLast(),
+                            originAS: path.getLast()!, // Assuming that RIPEstat never returns empty paths
                             nextHop: null,
                             aggregator: null,
                             timestamp: stop.valueOf(),
                             communities: entry.community
-                        });
+                        } satisfies Announcement);
                     }
 
                     if (this.withdrawNotVisible) { // This feature is not reachable for now

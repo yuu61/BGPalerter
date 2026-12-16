@@ -36,11 +36,11 @@ export default class RpkiUtils {
     declare status: RpkiStatus;
     declare queue: QueueItem[];
     declare rpki: RpkiValidator;
-    declare oldDigest: string;
-    declare watchFileTimer: NodeJS.Timeout;
-    declare _watchedVrpFile: string | null;
-    declare _vrpFileWatcher: (() => void) | null;
-    declare _cannotDownloadErrorOnce: boolean;
+    declare oldDigest?: string;
+    declare watchFileTimer?: NodeJS.Timeout;
+    declare _watchedVrpFile?: string | null;
+    declare _vrpFileWatcher?: (() => void) | null;
+    declare _cannotDownloadErrorOnce?: boolean;
 
     constructor(env: Env) {
         this.config = env.config;
@@ -84,7 +84,7 @@ export default class RpkiUtils {
         }
 
         if (this.params.markDataAsStaleAfterMinutes !== undefined) {
-            if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes) {
+            if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes!) { // With vrpFile it is null, which is compared as 0
                 this.logger.log({
                     level: "error",
                     message: `The specified markDataAsStaleAfterMinutes cannot be <= of refreshVrpListMinutes (${defaultMarkDataAsStaleAfterMinutes} minutes will be used).`
@@ -101,9 +101,9 @@ export default class RpkiUtils {
 
         this._loadRpkiValidator();
 
-        if (this.params.markDataAsStaleAfterMinutes > 0) {
+        if (this.params.markDataAsStaleAfterMinutes! > 0) { // False if undefined
             this._markAsStale();
-            setInterval(this._markAsStale, this.params.markDataAsStaleAfterMinutes * 60 * 1000);
+            setInterval(this._markAsStale, this.params.markDataAsStaleAfterMinutes! * 60 * 1000);
         }
 
         this.queue = [];
@@ -278,6 +278,7 @@ export default class RpkiUtils {
 
     validate = (prefix: string, origin: AS) => {
         return this.validateBatch([{prefix, origin}])
+            // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
             .then(results => results[0]);
     };
 

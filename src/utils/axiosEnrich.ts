@@ -2,7 +2,7 @@ import md5 from "md5";
 import type axiosInstance from "redaxios";
 import type {Options, Response} from "redaxios";
 
-export type HttpClient = (params?: Options) => Promise<Response<any>>;
+export type HttpClient = (params: Options) => Promise<Response<any>>;
 
 const attempts: Record<string, number> = {};
 const numAttempts = 2;

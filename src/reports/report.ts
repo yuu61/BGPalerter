@@ -140,7 +140,7 @@ export default class Report {
             let pathsCount: Record<string, number> = {};
             let sortedPathIndex: [string, number][];
 
-            if (this.params.showPaths > 0) {
+            if (this.params.showPaths! > 0) { // False if undefined
                 content.data
                     .filter(i => i?.matchedMessage?.path?.length() > 1)
                     .map(i => JSON.stringify(i.matchedMessage.path.getValues().slice(channel === "path" ? 0 : 1)))
@@ -155,7 +155,7 @@ export default class Report {
                     .map(key => [key, pathsCount[key]] as [string, number]);
 
                 sortedPathIndex.sort((first, second) => second[1] - first[1]);
-                context.pathNumber = Math.min(this.params.showPaths, sortedPathIndex.length);
+                context.pathNumber = Math.min(this.params.showPaths!, sortedPathIndex.length);
                 context.paths = sortedPathIndex
                     .slice(0, this.params.showPaths)
                     .map(i => i[0])
@@ -167,31 +167,31 @@ export default class Report {
                     matched = content.data[0].matchedRule;
                     context.prefix = matched.prefix;
                     context.description = matched.description;
-                    context.asn = matched.asn.toString();
+                    context.asn = matched.asn!.toString();
                     context.peers = [...new Set(content.data.map(alert => alert.matchedMessage.peer))].length;
                     context.neworigin = content.data[0].matchedMessage.originAS;
                     context.newprefix = content.data[0].matchedMessage.prefix;
-                    context.bgplay = this.getBGPlayLink(matched.prefix, content.earliest, content.latest);
+                    context.bgplay = this.getBGPlayLink(matched.prefix!, content.earliest, content.latest);
                     break;
 
                 case "visibility":
                     matched = content.data[0].matchedRule;
                     context.prefix = matched.prefix;
                     context.description = matched.description;
-                    context.asn = matched.asn.toString();
+                    context.asn = matched.asn!.toString();
                     context.peers = [...new Set(content.data.map(alert => alert.matchedMessage.peer))].length;
-                    context.bgplay = this.getBGPlayLink(matched.prefix, content.earliest, content.latest);
+                    context.bgplay = this.getBGPlayLink(matched.prefix!, content.earliest, content.latest);
                     break;
 
                 case "newprefix":
                     matched = content.data[0].matchedRule;
                     context.prefix = matched.prefix;
                     context.description = matched.description;
-                    context.asn = matched.asn.toString();
+                    context.asn = matched.asn!.toString();
                     context.peers = [...new Set(content.data.map(alert => alert.matchedMessage.peer))].length;
                     context.neworigin = content.data[0].matchedMessage.originAS;
                     context.newprefix = content.data[0].matchedMessage.prefix;
-                    context.bgplay = this.getBGPlayLink(matched.prefix, content.earliest, content.latest);
+                    context.bgplay = this.getBGPlayLink(matched.prefix!, content.earliest, content.latest);
                     break;
 
                 case "software-update":
@@ -201,7 +201,7 @@ export default class Report {
                     break;
 
                 case "misconfiguration":
-                    context.asn = content.data[0].matchedRule.asn.toString();
+                    context.asn = content.data[0].matchedRule.asn!.toString();
                     context.prefix = content.data[0].matchedMessage.prefix;
 
                     break;
@@ -214,7 +214,9 @@ export default class Report {
                     context.description = matched.description || "";
                     context.neworigin = content.data[0].matchedMessage.originAS;
                     context.newprefix = content.data[0].matchedMessage.prefix;
+                    // @ts-expect-error if the alert matched an AS there is no prefix, and the link has no resource
                     context.bgplay = this.getBGPlayLink(matched.prefix, content.earliest, content.latest);
+                    // @ts-expect-error the alerts about ROAs have no prefix here, and the link is generic
                     context.rpkiLink = this.getRpkiLink(context.newprefix, context.neworigin);
                     context.slackUrl = ` [<${context.rpkiLink}|see>]`;
                     context.markDownUrl = ` [[see](${context.rpkiLink})]`;

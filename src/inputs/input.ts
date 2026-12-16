@@ -47,7 +47,7 @@ export default class Input {
     declare callbacks: (() => void)[];
     declare prefixListDiffFailThreshold: number;
     declare index: LongestPrefixMatch<MonitoredPrefix>;
-    declare regeneratePrefixListTimer: NodeJS.Timeout;
+    declare regeneratePrefixListTimer?: NodeJS.Timeout;
 
     constructor(env: Env) {
         this.prefixes = [];
@@ -81,7 +81,7 @@ export default class Input {
             p1af = ipUtils.getAddressFamily(prefix);
             p1b = ipUtils.applyNetmask(prefix, p1af);
         } catch (error) {
-            throw new Error(`${error.message}: ${prefix}`);
+            throw new Error(`${(error as Error).message}: ${prefix}`);
         }
 
         for (let p2 of lessSpecifics) {
@@ -91,7 +91,7 @@ export default class Input {
                     return true;
                 }
             } catch (error) {
-                throw new Error(`${error.message}: ${p2}`);
+                throw new Error(`${(error as Error).message}: ${p2}`);
             }
         }
 
@@ -140,7 +140,7 @@ export default class Input {
         } catch (error) {
             this.logger.log({
                 level: "error",
-                message: error.message
+                message: (error as Error).message
             });
         }
 
@@ -278,7 +278,7 @@ export default class Input {
 
         return this.retrieve()
             .then(oldPrefixList => {
-                const inputParameters = oldPrefixList.options.generate;
+                const inputParameters = oldPrefixList.options!.generate;
 
                 if (!inputParameters) {
                     throw new Error("The prefix list cannot be refreshed because it was not generated automatically.");
@@ -291,7 +291,7 @@ export default class Input {
                 return generatePrefixes(inputParameters)
                     .then(newPrefixList => {
 
-                        newPrefixList.options.monitorASns = oldPrefixList.options.monitorASns;
+                        newPrefixList.options!.monitorASns = oldPrefixList.options!.monitorASns;
 
                         if (Object.keys(newPrefixList).length <= (Object.keys(oldPrefixList).length / 100) * this.prefixListDiffFailThreshold) {
                             throw new Error("Prefix list generation failed.");
@@ -359,8 +359,8 @@ export default class Input {
     };
 
     setReGeneratePrefixList = () => {
-        if (this.config.generatePrefixListEveryDays >= 1) {
-            const refreshTimer = Math.ceil(this.config.generatePrefixListEveryDays) * 24 * 3600 * 1000;
+        if (this.config.generatePrefixListEveryDays! >= 1) { // False if undefined
+            const refreshTimer = Math.ceil(this.config.generatePrefixListEveryDays!) * 24 * 3600 * 1000;
             if (this.regeneratePrefixListTimer) {
                 clearTimeout(this.regeneratePrefixListTimer);
             }

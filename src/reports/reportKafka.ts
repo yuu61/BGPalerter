@@ -118,7 +118,7 @@ export default class ReportKafka extends Report {
         return this._connectToKafka()
             .then(() => {
                 const topic = this._getTopic(channel);
-                return this.producer
+                return this.producer! // Created by _connectToKafka
                     .send(this._getPayload(topic as string, channel, content));
             })
             .catch(error => {

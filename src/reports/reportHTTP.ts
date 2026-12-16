@@ -41,7 +41,7 @@ export interface ReportHTTPParams extends ReportParams {
     headers?: Record<string, string>;
     isTemplateJSON?: boolean;
     hooks?: Record<string, string>;
-    templates?: Record<string, string>;
+    templates: Record<string, string>;
 }
 
 export default class ReportHTTP extends Report {
@@ -96,7 +96,7 @@ export default class ReportHTTP extends Report {
         if (url) {
             const context = this.getContext(channel, content);
 
-            if (this.params.showPaths > 0 && context.pathNumber > 0) {
+            if (this.params.showPaths! > 0 && context.pathNumber! > 0) { // False if undefined
                 context.summary = `${context.summary}. Top ${context.pathNumber} most used AS paths: ${context.paths}.`;
             }
             const blob = this.parseTemplate(this.getTemplate(group, channel, content), context);

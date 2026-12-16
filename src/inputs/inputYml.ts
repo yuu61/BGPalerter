@@ -42,10 +42,10 @@ export default class InputYml extends Input {
 
     declare options: PrefixListOptions;
     declare watcherSet: boolean;
-    declare defaultPrefixFile: string;
-    declare _watchedPrefixFile: string | null;
-    declare _prefixFileWatcher: (() => void) | null;
-    declare _watchPrefixFileTimer: NodeJS.Timeout;
+    declare defaultPrefixFile?: string;
+    declare _watchedPrefixFile?: string | null;
+    declare _prefixFileWatcher?: (() => void) | null;
+    declare _watchPrefixFileTimer?: NodeJS.Timeout;
 
     constructor(env: Env) {
         super(env);
@@ -126,7 +126,7 @@ export default class InputYml extends Input {
                         monitoredPrefixesFile = loadYaml(fileContent) || {};
                         this._watchPrefixFile(file);
                     } catch (error) {
-                        reject(new Error("The file " + prefixesFile + " is not valid yml: " + error.message.split(":")[0]));
+                        reject(new Error("The file " + prefixesFile + " is not valid yml: " + (error as Error).message.split(":")[0]));
                         return;
                     }
 
@@ -152,7 +152,7 @@ export default class InputYml extends Input {
                                         const item = Object.assign({
                                             asn: new AS(asn),
                                             group: ["default"]
-                                        }, monitoredPrefixesFile.options.monitorASns[asn]) as any;
+                                        }, monitoredPrefixesFile.options!.monitorASns![asn]) as any;
 
                                         if (item.upstreams && item.upstreams.length) {
                                             item.upstreams = new AS(item.upstreams);
@@ -164,6 +164,7 @@ export default class InputYml extends Input {
                                         return item as MonitoredAS;
                                     });
 
+                                // @ts-expect-error with a duplicate entry, the list contains undefined
                                 newAsList = newAsList.concat(newAsnSet);
                             }
                         }
@@ -189,6 +190,7 @@ export default class InputYml extends Input {
                             })
                             .filter(i => i !== null);
 
+                        // @ts-expect-error with a duplicate entry, the list contains undefined (the filter above removes only null)
                         newPrefixList = newPrefixList.concat(monitoredPrefixes);
                     }
 
@@ -206,7 +208,7 @@ export default class InputYml extends Input {
         });
 
     validate = (fileContent: PrefixList): boolean => {
-        let prefixesError: string[] = [];
+        let prefixesError: (string | null)[] = [];
         let optionsError: string[] = [];
 
         const options = fileContent.options;
@@ -313,7 +315,7 @@ export default class InputYml extends Input {
         return errors.length === 0;
     };
 
-    _validateRegex = (regex: string) => {
+    _validateRegex = (regex?: string) => {
         if (regex) {
             try {
                 new RegExp(regex);
@@ -340,7 +342,7 @@ export default class InputYml extends Input {
         new Promise((resolve, reject) => {
             if (content && typeof (content) === "object" && Object.keys(content).length > 0) {
                 try {
-                    fs.writeFileSync(this.defaultPrefixFile, yaml.dump(content));
+                    fs.writeFileSync(this.defaultPrefixFile!, yaml.dump(content));
                     resolve();
                 } catch (error) {
                     reject(error);

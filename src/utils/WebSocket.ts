@@ -21,10 +21,10 @@ export default class WebSocket {
     declare connectionDelay: number;
     declare openConnectionTimeoutSeconds: number;
     declare lastPingReceived: number | null;
-    declare connectionId: string;
-    declare pingIntervalTimer: NodeJS.Timeout | null;
-    declare connectTimeout: NodeJS.Timeout | null;
-    declare openConnectionTimeout: NodeJS.Timeout;
+    declare connectionId?: string;
+    declare pingIntervalTimer?: NodeJS.Timeout | null;
+    declare connectTimeout?: NodeJS.Timeout | null;
+    declare openConnectionTimeout?: NodeJS.Timeout;
 
     constructor(host: string, options: WebSocketOptions) {
 
@@ -65,7 +65,7 @@ export default class WebSocket {
         const nPings = 6;
         if (this.ws) {
             this._ping();
-            if (this.lastPingReceived + (this.pingInterval * nPings) < new Date().getTime()) {
+            if (this.lastPingReceived! + (this.pingInterval * nPings) < new Date().getTime()) {
                 this._publishError(`The WebSocket client didn't receive ${nPings} pings. Disconnecting.`);
                 this.disconnect();
                 this.connect();
@@ -170,13 +170,13 @@ export default class WebSocket {
         }
         this.setOpenTimeout(false);
 
-        try {
-            this.ws.removeAllListeners("message");
-            this.ws.removeAllListeners("close");
-            this.ws.removeAllListeners("error");
-            this.ws.removeAllListeners("open");
-            this.ws.removeAllListeners("pong");
-            this.ws.terminate();
+        try { // If there is no ws, the first line throws and there is nothing to disconnect
+            this.ws!.removeAllListeners("message");
+            this.ws!.removeAllListeners("close");
+            this.ws!.removeAllListeners("error");
+            this.ws!.removeAllListeners("open");
+            this.ws!.removeAllListeners("pong");
+            this.ws!.terminate();
             this.ws = null;
             this.alive = false;
             if (this.pingIntervalTimer) {

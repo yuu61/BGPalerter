@@ -33,7 +33,7 @@ export interface Announcement {
     peer: string;
     peerAS?: string;
     path: Path;
-    originAS: AS | null;
+    originAS: AS;
     nextHop: string | null;
     aggregator: unknown;
     timestamp?: number;
@@ -266,10 +266,11 @@ export interface UserConfig {
 }
 
 // The configuration after env.ts replaced the module definitions with the loaded classes
-export interface LoadedConfig extends Omit<UserConfig, "connectors" | "monitors" | "reports"> {
+export interface LoadedConfig extends Omit<UserConfig, "connectors" | "monitors" | "reports" | "volume"> {
     connectors: LoadedConnector[];
     monitors: LoadedMonitor[];
     reports: LoadedReport[];
+    volume: string; // Empty if not configured
 }
 
 
