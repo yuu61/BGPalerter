@@ -106,6 +106,57 @@ describe("Failures", () => {
         server.close();
     }).timeout(asyncTimeout);
 
+    it("the WebSocket server closes the connections", async () => {
+        const WebSocket = require("../src/utils/WebSocket").default;
+        const webSocketServer = new WebSocketServer({noServer: true});
+        const server = http.createServer();
+        let attempts = 0;
+        let open = 0;
+
+        server.on("upgrade", (request, socket, head) => {
+            attempts += 1;
+            open += 1;
+            socket.on("close", () => {
+                open -= 1;
+            });
+
+            if (attempts === 2) {
+                socket.destroy(); // Closed before the end of the handshake
+            } else {
+                webSocketServer.handleUpgrade(request, socket, head, accepted => {
+                    if (attempts < 5) {
+                        accepted.close();
+                    }
+                });
+            }
+        });
+        await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+
+        const client = new WebSocket(`ws://127.0.0.1:${server.address().port}/`, {});
+        const events = [];
+        client.connectionDelay = 10;
+        client.reconnectSeconds = 100;
+        for (const event of ["open", "close"]) {
+            client.on(event, () => events.push(event));
+        }
+
+        client.connect();
+        await eventually(() => expect(attempts).to.equal(5));
+        await sleep(500);
+
+        expect(attempts).to.equal(5); // The last connection is not closed
+        expect(open).to.equal(1);
+        expect(events).to.deep.equal(["open", "close", "close", "open", "close", "open", "close", "open"]);
+
+        // It is closed on purpose, so there are no other attempts
+        client.disconnect();
+        await sleep(500);
+        expect(attempts).to.equal(5);
+        expect(open).to.equal(0);
+
+        server.close();
+    }).timeout(asyncTimeout);
+
     it("RIS provides more than one next hop", () => {
         const ConnectorRIS = require("../src/connectors/connectorRIS").default;
         const getNextHops = nextHop =>
