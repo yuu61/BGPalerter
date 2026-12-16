@@ -142,7 +142,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         const {prefix, origin, valid} = result;
-        if (this.rpki.getStatus().stale) {
+        if (result.notValidated || this.rpki.getStatus().stale) {
             return;
         }
 

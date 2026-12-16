@@ -512,6 +512,109 @@ describe("Failures", () => {
         }
     }).timeout(asyncTimeout);
 
+    it("the VRP list cannot be downloaded at boot", async () => {
+        const {AS, Path} = require("../src/model");
+        const MonitorHijack = require("../src/monitors/monitorHijack").default;
+        const MonitorRPKI = require("../src/monitors/monitorRPKI").default;
+        const RpkiUtils = require("../src/utils/rpkiUtils").default;
+        const roas = [64496, 64497].map(asn => ({asn, prefix: "192.0.2.0/24", maxLength: 32, ta: "ripe"}));
+        const body = JSON.stringify({metadata: {buildtime: new Date().toISOString()}, roas});
+        const headers = {"content-type": "application/json"};
+        const received = [];
+        const {fetch} = globalThis;
+        globalThis.fetch = () => Promise.reject(new Error("no network"));
+
+        const env = getEnv({rpki: {vrpProvider: "rpkiclient", refreshVrpListMinutes: 15}});
+        env.storage = {get: () => Promise.resolve({}), set: () => Promise.resolve()};
+        env.rpki = new RpkiUtils(env);
+        env.rpki._retryDelayMinutes = 0.01;
+
+        const getRule = prefix => ({
+            prefix,
+            asn: new AS(64496),
+            description: "test",
+            group: ["default"],
+            includeMonitors: [],
+            excludeMonitors: []
+        });
+        const input = {
+            onChange: () => null,
+            getMonitoredPrefixes: () => [],
+            getMonitoredASns: () => [],
+            getMoreSpecificMatches: prefix => [getRule(prefix)]
+        };
+        const monitors = [
+            new MonitorHijack("hijack", "hijack", {thresholdMinPeers: 1}, env, input),
+            new MonitorRPKI("rpki", "rpki", {checkUncovered: true, checkDisappearing: true}, env, input)
+        ];
+        for (const channel of ["hijack", "rpki"]) {
+            env.pubSub.subscribe(channel, ({id}) => received.push(`${channel} ${id}`));
+        }
+
+        // Each AS announces the prefix: the owner, another AS with a ROA, and one without it
+        const announce = async prefix => {
+            received.length = 0;
+            for (const asn of [64496, 64497, 64498]) {
+                const originAS = new AS(asn);
+                const message = {
+                    type: "announcement",
+                    prefix,
+                    peer: "198.51.100.1",
+                    path: new Path([originAS]),
+                    originAS
+                };
+                for (const monitor of monitors) {
+                    monitor.monitor(message);
+                }
+            }
+            await eventually(() => expect(received).to.include(`hijack 64498-${prefix}`));
+            await sleep(100);
+
+            return [...received];
+        };
+
+        try {
+            // The hijacks are reported, but without false RPKI alerts
+            expect(await announce("192.0.2.1/32")).to.have.members([
+                "hijack 64497-192.0.2.1/32",
+                "hijack 64498-192.0.2.1/32"
+            ]);
+            expect(env.rpki.getStatus()).to.deep.equal({data: false, stale: false, provider: "rpkiclient"});
+            expect(env.errors[0]).to.equal("The VRP list cannot be downloaded.");
+
+            // It is downloaded without waiting for the next refresh
+            globalThis.fetch = () => Promise.resolve(new Response(body, {headers}));
+            await eventually(() => expect(env.rpki.getStatus().data).to.equal(true));
+            env.errors.length = 0;
+
+            expect(await announce("192.0.2.2/32")).to.have.members([
+                "hijack 64498-192.0.2.2/32",
+                "rpki a192_0_2_2_32-64498-false"
+            ]);
+
+            // If a refresh fails, rpki-validator returns false and keeps the previous list
+            env.rpki.rpki.preCache = () => Promise.resolve(false);
+            expect(await announce("192.0.2.3/32")).to.have.members([
+                "hijack 64498-192.0.2.3/32",
+                "rpki a192_0_2_3_32-64498-false"
+            ]);
+            expect(env.rpki.getStatus().data).to.equal(true);
+
+            // Only the announcement that cannot be validated is affected
+            const {validate} = env.rpki.rpki;
+            env.rpki.rpki.validate = (prefix, origin, verbose) =>
+                origin === 64497 ? Promise.reject(new Error("wrong item")) : validate(prefix, origin, verbose);
+            expect(await announce("192.0.2.4/32")).to.have.members([
+                "hijack 64497-192.0.2.4/32",
+                "hijack 64498-192.0.2.4/32",
+                "rpki a192_0_2_4_32-64498-false"
+            ]);
+            expect(env.errors).to.deep.equal(["RPKI validation failed due to: Error: wrong item"]);
+        } finally {
+            globalThis.fetch = fetch;
+        }
+    }).timeout(asyncTimeout);
+
     it("reportSyslog has no default template", async () => {
         const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");

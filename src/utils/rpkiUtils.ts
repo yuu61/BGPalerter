@@ -29,6 +29,7 @@ const minimumRefreshMinutes: Record<string, number> = {
 export interface RpkiResult extends ValidationResult {
     prefix: string;
     origin: AS;
+    notValidated?: true; // The validation was not possible. "valid" is null, but the prefix may be covered by a ROA
 }
 
 export interface RpkiStatus {
@@ -51,6 +52,8 @@ export default class RpkiUtils {
     declare _watchedVrpFile?: string | null;
     declare _vrpFileWatcher?: (() => void) | null;
     declare _cannotDownloadErrorOnce?: boolean;
+    declare _retryDelayMinutes: number;
+    declare _retryTimer?: NodeJS.Timeout | null;
 
     constructor(env: Env) {
         this.config = env.config;
@@ -86,6 +89,7 @@ export default class RpkiUtils {
             provider
         };
 
+        this._retryDelayMinutes = 1;
         this._loadRpkiValidator();
 
         const staleMinutes = this.params.markDataAsStaleAfterMinutes ?? 0;
@@ -255,11 +259,15 @@ export default class RpkiUtils {
         this.rpki
             .preCache(this.params.refreshVrpListMinutes)
             .then(data => {
-                this.status.data = true;
+                // If a refresh fails (false), the status doesn't change: the previous list, if any, is still used
+                this.status.data ||= data;
 
                 return data;
             })
             .catch(() => {
+                this.status.data = false;
+                this._retryDownload();
+
                 if (!this._cannotDownloadErrorOnce) {
                     this.logger.log({
                         level: "error",
@@ -268,6 +276,24 @@ export default class RpkiUtils {
                 }
                 this._cannotDownloadErrorOnce = true;
             });
+
+    // If the first download fails, rpki-validator doesn't try again until the next refresh
+    _retryDownload = () => {
+        if (!this._retryTimer && this._retryDelayMinutes < (this.params.refreshVrpListMinutes ?? 0)) {
+            this._retryTimer = setTimeout(
+                () => {
+                    this._retryTimer = null;
+
+                    if (!this.status.data) {
+                        this.rpki.empty(); // Forget the failed download
+                        this._preCache();
+                    }
+                },
+                this._retryDelayMinutes * 60 * 1000
+            );
+            this._retryDelayMinutes *= 2;
+        }
+    };
 
     _validateQueue = () => {
         const batch = new Map<string, NonEmptyArray<QueueItem>>();
@@ -290,7 +316,7 @@ export default class RpkiUtils {
                 origin: message.originAS
             }))
         )
-            .then((results = []) => {
+            .then(results => {
                 for (const result of results) {
                     const items = batch.get(`${result.origin.getId()}-${result.prefix}`) || [];
                     for (const {message, matchedRule, callback} of items) {
@@ -312,13 +338,7 @@ export default class RpkiUtils {
         }
     };
 
-    validate = (prefix: string, origin: AS) => {
-        return (
-            this.validateBatch([{prefix, origin}])
-                // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
-                .then(results => results[0])
-        );
-    };
+    validate = (prefix: string, origin: AS) => this.validateBatch([{prefix, origin}]).then(([result]) => result);
 
     _validateOrigin = async ({prefix, origin}: {prefix: string; origin: AS}): Promise<RpkiResult> => {
         const [firstOrigin] = origin.numbers;
@@ -338,15 +358,41 @@ export default class RpkiUtils {
         };
     };
 
-    validateBatch = (batch: {prefix: string; origin: AS}[]): Promise<RpkiResult[] | undefined> =>
-        this._preCache()
-            .then(() => Promise.all(batch.map(this._validateOrigin)))
-            .catch((error): undefined => {
-                this.logger.log({
-                    level: "error",
-                    message: `RPKI validation failed due to:${error}`
-                });
-            });
+    _getNotValidated = ({prefix, origin}: {prefix: string; origin: AS}): RpkiResult => ({
+        valid: null,
+        covering: [],
+        prefix,
+        origin,
+        notValidated: true
+    });
+
+    _logValidationError = (error: unknown) => {
+        this.logger.log({
+            level: "error",
+            message: `RPKI validation failed due to: ${error}`
+        });
+    };
+
+    // There is always a result for each item, see notValidated
+    validateBatch = async (batch: {prefix: string; origin: AS}[]): Promise<RpkiResult[]> => {
+        await this._preCache();
+
+        if (batch.length > 0 && !this.status.data) {
+            this._logValidationError("the VRP list is not available");
+
+            return batch.map(this._getNotValidated);
+        }
+
+        return Promise.all(
+            batch.map(item =>
+                this._validateOrigin(item).catch(error => {
+                    this._logValidationError(error);
+
+                    return this._getNotValidated(item);
+                })
+            )
+        );
+    };
 
     getVRPs = (): Vrp[] => this.rpki.toArray();
 
