@@ -36,8 +36,31 @@ jobs:
           npm run compile
 
   test:
-    name: Test
+    name: Test (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core
+            run: npm run test-core
+          - name: modules
+            run: |
+              npm run test-generate
+              npm run test-reports
+              npm run test-neighbor
+              npm run test-dump
+              npm run test-npm
+          - name: rpki
+            run: npm run test-rpki
+          - name: kafka
+            run: |
+              docker run -d --name kafka -p 9092:9092 apache/kafka:3.9.1
+              for i in $(seq 30); do
+                docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic bgpalerter --partitions 1 --replication-factor 1 && break
+                sleep 1
+              done
+              npm run test-kafka
     steps:
 
       - name: Check out code
@@ -63,28 +86,4 @@ jobs:
           npm install
 
       - name: Tests
-        run: |
-          npm run test-core
-          npm run test-generate
-          npm run test-reports
-          npm run test-neighbor
-          npm run test-dump
-
-      - name: Tests RPKI
-        run: |
-          npm run test-rpki
-
-      - name: Tests NPM
-        run: |
-          npm run test-npm
-
-      - name: Tests Kafka
-        run: |
-          sudo apt-get -y install tar
-          sudo apt-get -y install wget
-          wget -O kafka.tgz https://archive.apache.org/dist/kafka/3.5.0/kafka_2.12-3.5.0.tgz
-          mkdir kafka && tar -xzf kafka.tgz -C kafka --strip-components=1
-          nohup ./kafka/bin/zookeeper-server-start.sh ./kafka/config/zookeeper.properties &
-          nohup ./kafka/bin/kafka-server-start.sh ./kafka/config/server.properties &
-          nohup ./kafka/bin/kafka-topics.sh --create --topic bgpalerter --bootstrap-server 0.0.0.0:9092 --replication-factor 1 --partitions 1 &
-          sleep 30 && npm run test-kafka
+        run: ${{ matrix.run }}
