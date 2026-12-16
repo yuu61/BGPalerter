@@ -52,7 +52,7 @@ export default class UptimeHealthcheck extends Uptime {
     };
 
     check = () => {
-        const method = ["get", "post"].includes(this.params.method!) ? this.params.method : "get";
+        const method = ["get", "post"].includes(this.params.method!) ? this.params.method! : "get";
         const status = this.getCurrentStatus();
 
         if (status.warning === false) {

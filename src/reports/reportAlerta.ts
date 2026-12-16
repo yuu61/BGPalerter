@@ -47,7 +47,7 @@ export default class ReportAlerta extends Report {
 
     declare params: ReportAlertaParams;
     declare environment: string;
-    declare headers: Record<string, string>;
+    declare headers: { Authorization?: string };
 
     constructor(channels: string[], params: ReportAlertaParams, env: Env) {
         super(channels, params, env);
@@ -83,7 +83,8 @@ export default class ReportAlerta extends Report {
             throw new Error("The resource_templates parameter has been deprecated in favour of resourceTemplates. Please update your config.yml file accordingly.");
         }
 
-        const resource = this.params.resourceTemplates[channel] || this.params.resourceTemplates["default"];
+        // @ts-expect-error without a default template, the alerts of the channels not configured are lost with a TypeError
+        const resource: string = this.params.resourceTemplates[channel] || this.params.resourceTemplates["default"];
 
         this.axios({
             url: url + "/alert",
@@ -108,13 +109,13 @@ export default class ReportAlerta extends Report {
             });
     };
 
-    getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string => {
         const groups = this.params.urls || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

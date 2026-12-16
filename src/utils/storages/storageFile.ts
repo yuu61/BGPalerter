@@ -20,7 +20,7 @@ export default class StorageFile extends Storage {
         }
     };
 
-    _set = (key: string, value: StoredItem): Promise<unknown> =>
+    override _set = (key: string, value: StoredItem): Promise<unknown> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
                 const file = this.directory + key + ".json";
@@ -35,7 +35,7 @@ export default class StorageFile extends Storage {
             }
         });
 
-    _get = (key: string): Promise<StoredItem | null> =>
+    override _get = (key: string): Promise<StoredItem | null> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
                 const file = this.directory + key + ".json";

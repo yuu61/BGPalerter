@@ -1,3 +1,5 @@
+import type {NonEmptyArray} from "./types";
+
 export class Path {
     declare value: AS[];
 
@@ -76,7 +78,7 @@ export class Path {
 export class AS {
     static _instances: Record<string, AS> = {};
 
-    declare numbers: number[];
+    declare numbers: NonEmptyArray<number>; // Otherwise it is not valid, and the constructor throws
     declare ASset: boolean;
     declare _valid: boolean | null;
 
@@ -91,11 +93,11 @@ export class AS {
             if (numbers.length > 1) {
                 this.ASset = true;
             }
-            this.numbers = numbers as number[];
+            this.numbers = numbers as NonEmptyArray<number>;
         }
 
         if (this.isValid()) {
-            this.numbers = this.numbers.map(i => parseInt(i as unknown as string));
+            this.numbers = this.numbers.map(i => parseInt(i as unknown as string)) as NonEmptyArray<number>;
 
             const key = this.numbers.join("-");
             if (!!AS._instances[key]) {
@@ -152,7 +154,7 @@ export class AS {
     toString() {
         const list = this.numbers.map(i => "AS" + i);
 
-        return (list.length === 1 ? list : list.slice(0, list.length - 1).map(i => [i, ", "]).concat(["and ", list[list.length - 1]]).flat()).join("");
+        return (list.length === 1 ? list : list.slice(0, list.length - 1).map(i => [i, ", "]).concat(["and ", list[list.length - 1]!]).flat()).join("");
     };
 
     toJSON() {

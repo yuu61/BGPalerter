@@ -27,7 +27,7 @@ export default function (axios: typeof axiosInstance, userAgent?: string): HttpC
 
     return params => {
         const requestParams = params || {};
-        const headers: Record<string, string> = {
+        const headers: Record<string, string> & { common?: string } = {
             ...(requestParams.headers as Record<string, string> || {})
         };
 

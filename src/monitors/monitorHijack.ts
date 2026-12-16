@@ -36,7 +36,7 @@ import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
 import type {AS} from "../model";
 import type {RpkiResult} from "../utils/rpkiUtils";
-import type {Alert, Announcement, Env, MatchedRule, Message, MonitoredPrefix} from "../types";
+import type {Alert, Announcement, Env, MatchedRule, Message, MonitoredPrefix, NonEmptyArray} from "../types";
 
 export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
@@ -48,15 +48,15 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts: Alert<Announcement, RpkiResult>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, RpkiResult>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -87,7 +87,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         }
     };
 
-    monitor = (message: Announcement) => {
+    override monitor = (message: Announcement) => {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 

@@ -55,7 +55,7 @@ export default class ReportWebex extends Report {
         }
     };
 
-    getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
@@ -84,7 +84,7 @@ export default class ReportWebex extends Report {
             });
     };
 
-    report = (message: string, content: AlertGroup) => {
+    override report = (message: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

@@ -33,7 +33,7 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Announcement, Env, Message} from "../types";
+import type {Alert, Announcement, Env, Message, NonEmptyArray} from "../types";
 
 export interface MonitorASParams extends MonitorParams {
     skipPrefixMatch?: boolean;
@@ -52,22 +52,22 @@ export default class MonitorAS extends Monitor<Announcement> {
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         // nothing
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts: Alert<Announcement>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement>>) => {
         const matchedMessages = alerts.map(alert => alert.matchedMessage);
         const matchPerPrefix: Record<string, string[]> = {};
         const prefixesOut: string[] = [];
 
         for (let m of matchedMessages) { // Get the number of peers that triggered the alert for each prefix
             matchPerPrefix[m.prefix] = matchPerPrefix[m.prefix] || [];
-            matchPerPrefix[m.prefix].push(m.peer);
+            matchPerPrefix[m.prefix]!.push(m.peer);
         }
 
         for (let p in matchPerPrefix) { // Check if any of the prefixes went above the thresholdMinPeers
@@ -78,15 +78,15 @@ export default class MonitorAS extends Monitor<Announcement> {
         }
 
         if (prefixesOut.length > 1) {
-            return `${matchedMessages[0].originAS} is announcing some prefixes which are not in the configured list of announced prefixes: ${prefixesOut}`;
+            return `${matchedMessages[0]!.originAS} is announcing some prefixes which are not in the configured list of announced prefixes: ${prefixesOut}`;
         } else if (prefixesOut.length === 1) {
-            return `${matchedMessages[0].originAS} is announcing ${matchedMessages[0].prefix} but this prefix is not in the configured list of announced prefixes`;
+            return `${matchedMessages[0]!.originAS} is announcing ${matchedMessages[0]!.prefix} but this prefix is not in the configured list of announced prefixes`;
         }
 
         return false;
     };
 
-    monitor = (message: Announcement) =>
+    override monitor = (message: Announcement) =>
         new Promise((resolve, reject) => {
 
             const messageOrigin = message.originAS;

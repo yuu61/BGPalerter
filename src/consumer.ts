@@ -75,7 +75,7 @@ export default class Consumer {
 
                 const connector = data.connector;
                 const messagesRaw = data.message;
-                const messages = this.connectors[connector].transform(messagesRaw) || [];
+                const messages = this.connectors[connector]!.transform(messagesRaw) || [];
 
                 // @ts-expect-error it throws if there are no monitors, the error is logged for each group of messages
                 for (let monitor of this.monitors) {

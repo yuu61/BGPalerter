@@ -96,7 +96,7 @@ export default class ReportEmail extends Report {
     };
 
 
-    getUserGroup = (group: string | string[]): string[] => {
+    override getUserGroup = (group: string | string[]): string[] => {
         const groups = this.params.notifiedEmails || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
@@ -131,7 +131,7 @@ export default class ReportEmail extends Report {
         const context = this.getContext(channel, content);
         const paths = JSON.parse(`[${context.paths}]`);
         context.paths = paths.length ? paths.join("\n") : "Disabled";
-        return this.parseTemplate(this.templates[channel], context);
+        return this.parseTemplate(this.templates[channel]!, context);
     };
 
     _sendEmail = (email: SendMailOptions) => {
@@ -145,7 +145,7 @@ export default class ReportEmail extends Report {
             });
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
 
         if (this.enabled) {
             const emailGroups = this.getEmails(content);

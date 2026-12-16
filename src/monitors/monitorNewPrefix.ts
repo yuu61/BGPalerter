@@ -34,7 +34,7 @@ import Monitor from "./monitor";
 import ipUtils from "ip-sub";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Announcement, Env, Message} from "../types";
+import type {Alert, Announcement, Env, Message, NonEmptyArray} from "../types";
 
 export default class MonitorNewPrefix extends Monitor<Announcement> {
 
@@ -46,15 +46,15 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredMoreSpecifics();
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts: Alert<Announcement>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -67,7 +67,7 @@ export default class MonitorNewPrefix extends Monitor<Announcement> {
         return false;
     };
 
-    monitor = (message: Announcement) => {
+    override monitor = (message: Announcement) => {
 
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);

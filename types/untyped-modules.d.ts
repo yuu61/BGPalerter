@@ -131,7 +131,7 @@ declare module "rpki-validator" {
     }
 
     class RpkiValidator {
-        static providers: string[];
+        static providers: [string, ...string[]]; // The first one is the default
 
         constructor(options: RpkiValidator.ValidatorOptions);
 

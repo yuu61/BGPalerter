@@ -34,7 +34,7 @@ import Monitor from "./monitor";
 import ipUtils from "ip-sub";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Env, Message, Withdrawal} from "../types";
+import type {Alert, Env, Message, NonEmptyArray, Withdrawal} from "../types";
 
 export interface MonitorVisibilityParams extends MonitorParams {
     threshold?: unknown; // No longer supported
@@ -53,15 +53,15 @@ export default class MonitorVisibility extends Monitor<Withdrawal> {
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message: Message): message is Withdrawal => {
+    override filter = (message: Message): message is Withdrawal => {
         return message.type === "withdrawal";
     };
 
-    squashAlerts = (alerts: Alert<Withdrawal>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Withdrawal>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -73,7 +73,7 @@ export default class MonitorVisibility extends Monitor<Withdrawal> {
         }
     };
 
-    monitor = (message: Withdrawal) => {
+    override monitor = (message: Withdrawal) => {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 

@@ -33,7 +33,7 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Env, Message, SoftwareUpdate} from "../types";
+import type {Alert, Env, Message, NonEmptyArray, SoftwareUpdate} from "../types";
 
 export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
 
@@ -41,21 +41,21 @@ export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
         super(name, channel, params, env, input);
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         // nothing
     };
 
-    filter = (message: Message): message is SoftwareUpdate => {
+    override filter = (message: Message): message is SoftwareUpdate => {
         return message.type === "software-update";
     };
 
-    squashAlerts = (alerts: Alert<SoftwareUpdate>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<SoftwareUpdate>>) => {
         const message = alerts[0].matchedMessage;
 
         return `A new version of BGPalerter is available. Current version: ${message.currentVersion} new version: ${message.newVersion}. Please, go to: ${message.repo}`;
     };
 
-    monitor = (message: SoftwareUpdate) =>
+    override monitor = (message: SoftwareUpdate) =>
         new Promise((resolve, reject) => {
 
             this.publishAlert("software-update",

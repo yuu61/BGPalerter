@@ -59,7 +59,7 @@ export default class ConnectorTest extends Connector {
         this.subscribe({type: params.testType});
     }
 
-    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
+    static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             try {
                 message = message.data;
@@ -121,9 +121,11 @@ export default class ConnectorTest extends Connector {
         } else if (message.type === "ris_error") {
             throw new Error("Error from RIS: " + message.data.message);
         }
+
+        return undefined;
     };
 
-    connect = () => {
+    override connect = () => {
         this._connect("Test connector connected");
         return Promise.resolve();
     };
@@ -170,7 +172,7 @@ export default class ConnectorTest extends Connector {
     };
 
     // Called with the type of test, or with the input by the connector factory
-    subscribe = (params: Input | { type?: string }): Promise<void> | void => {
+    override subscribe = (params: Input | { type?: string }): Promise<void> | void => {
         const type = (params as { type?: string }).type || this.params.testType;
 
         let updates: { data: RisUpdate, type: string }[];
@@ -624,7 +626,7 @@ export default class ConnectorTest extends Connector {
                 this._message(update);
                 if (type === "visibility") {
                     let peer = update.data.peer.split(".");
-                    peer[3] = Math.min(parseInt(peer[3]) + 1, 254) as unknown as string;
+                    peer[3] = Math.min(parseInt(peer[3]!) + 1, 254) as unknown as string;
                     update.data.peer = peer.join(".");
                 }
             });

@@ -81,7 +81,7 @@ export default class reportTelegram extends ReportHTTP {
         }
     };
 
-    getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
+    override getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
         return JSON.stringify({
             "chat_id": this.chatIds[group as string] || this.chatIds["default"],
             "text": "${summary}${markDownUrl}",

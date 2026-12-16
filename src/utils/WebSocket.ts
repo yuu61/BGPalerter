@@ -85,7 +85,7 @@ export default class WebSocket {
 
     _connect = () => {
         this.connectionId = uuidv4();
-        const url = brembo.build(this.host.split("?")[0], {
+        const url = brembo.build(this.host.split("?")[0]!, {
             params: {
                 ...brembo.parse(this.host).params,
                 connection: this.connectionId

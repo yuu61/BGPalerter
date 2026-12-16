@@ -9,7 +9,7 @@ import type {Metadata, ExpiringElement, Vrp} from "rpki-validator";
 import type {MonitorParams} from "./monitor";
 import type {VrpDiff} from "../utils/rpkiDiffingTool";
 import type Input from "../inputs/input";
-import type {Alert, Env, Message, MonitoredAS, MonitoredPrefix} from "../types";
+import type {Alert, Env, Message, MonitoredAS, MonitoredPrefix, NonEmptyArray} from "../types";
 
 // For each trust anchor, the tolerated percentage of deleted or expiring ROAs
 type Tolerance = Record<string, number>;
@@ -145,7 +145,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
 
         for (let vrp of vrps as { ta: string }[]) { // Without ta, the VRPs are counted as "undefined", which never triggers an alert
             times[vrp.ta] = times[vrp.ta] || 0;
-            times[vrp.ta]++;
+            times[vrp.ta]!++;
             this.seenTAs[vrp.ta] = true;
         }
 
@@ -165,7 +165,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
         for (let ta in sizes) {
             if (this.timesDeletedTAs[ta]) {
                 const oldSize = this.timesDeletedTAs[ta];
-                const newSize = sizes[ta];
+                const newSize = sizes[ta]!;
 
                 if (oldSize > newSize) {
                     const min = Math.min(newSize, oldSize);
@@ -173,7 +173,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                     const diff = max - min;
                     const percentage = 100 / max * diff;
 
-                    if (percentage > this.toleranceDeletedRoasTA[ta]) {
+                    if (percentage > this.toleranceDeletedRoasTA[ta]!) { // False if undefined
                         const message = `Possible TA malfunction or incomplete VRP file: ${percentage.toFixed(2)}% of the ROAs disappeared from ${ta}`;
 
                         this.publishAlert(`disappeared-${ta}`,
@@ -211,11 +211,11 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
         });
 
         for (let ta in sizes) {
-            const min = expiringSizes[ta];
-            const max = sizes[ta];
+            const min = expiringSizes[ta]!;
+            const max = sizes[ta]!;
             const percentage = (100 / max) * min;
 
-            if (percentage > this.toleranceExpiredRoasTA[ta]) {
+            if (percentage > this.toleranceExpiredRoasTA[ta]!) { // False if undefined
                 const currentTaVrps = vrps.filter(i => i.ta === ta);
                 this._getExpiringItems(currentTaVrps)
                     .then(extra => {
@@ -232,8 +232,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                                 rpkiMetadata: metadata,
                                 expiredPercentage: percentage,
                                 ta,
-                                vrpCount: sizes[ta],
-                                expiringVrps: expiringSizes[ta]
+                                vrpCount: sizes[ta]!,
+                                expiringVrps: expiringSizes[ta]!
                             });
                     })
                     .catch(error => {
@@ -273,6 +273,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                     });
             }
         }
+
+        return undefined;
     };
 
     _getExpiringItems = (vrps: Vrp[]): Promise<ExpiringItems> => {
@@ -405,6 +407,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                 message: error
             });
         }
+
+        return undefined;
     };
 
     _diffVrps = () => {
@@ -476,6 +480,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                 message: error
             });
         }
+
+        return undefined;
     };
 
     _diffVrpsAs = (oldVrps: Vrp[], newVrps: Vrp[], asn: number | number[], sent: string[]) => {
@@ -517,6 +523,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                 message: error
             });
         }
+
+        return undefined;
     };
 
     _roaToString = (roa: Vrp & Partial<VrpDiff>) => {
@@ -527,20 +535,20 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
         }
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = {
             asns: this.input.getMonitoredASns(),
             prefixes: this.input.getMonitoredPrefixes()
         };
     };
 
-    filter = (message: Message) => false;
+    override filter = (message: Message) => false;
 
-    squashAlerts = (alerts: Alert<string, RoasExtra>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<string, RoasExtra>>) => {
         return (alerts[0]) ? alerts[0].matchedMessage : false;
     };
 
-    monitor = (message: unknown) => {
+    override monitor = (message: unknown) => {
         return Promise.resolve(true);
     };
 }

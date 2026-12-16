@@ -81,13 +81,14 @@ export default class ReportHTTP extends Report {
         }
     }
 
-    getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
     };
 
     getTemplate = (group: string | string[], channel: string, content: AlertGroup): string => {
+        // @ts-expect-error without a default template, the alerts of the channels not configured are lost with a TypeError
         return this.params.templates[channel] || this.params.templates["default"];
     };
 
@@ -108,7 +109,7 @@ export default class ReportHTTP extends Report {
 
             this.axios({
                 url,
-                method: this.method as Options["method"],
+                method: this.method as NonNullable<Options["method"]>,
                 headers: this.headers,
                 data: (this.params.isTemplateJSON) ? JSON.parse(blob) : blob
             })
@@ -121,7 +122,7 @@ export default class ReportHTTP extends Report {
         }
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

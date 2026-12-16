@@ -117,11 +117,11 @@ export default class ReportPullAPI extends Report {
         return alerts.map(i => i.alert);
     };
 
-    getUserGroup = (group: string | string[]): null => {
+    override getUserGroup = (group: string | string[]): null => {
         return null;
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

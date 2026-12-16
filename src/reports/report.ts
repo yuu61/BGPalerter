@@ -41,7 +41,7 @@ import type {AS} from "../model";
 import type {AlertGroup, Env, LoadedConfig, Logger, MatchedRule} from "../types";
 
 export interface ReportParams {
-    showPaths?: number;
+    showPaths?: number | undefined;
     userGroups?: Record<string, any>; // The format of the contacts depends on the report
 }
 
@@ -52,8 +52,8 @@ export interface ReportContext {
     latest?: string;
     channel?: string;
     type?: string;
-    prefix?: string;
-    description?: string;
+    prefix?: string | undefined;
+    description?: string | undefined;
     asn?: string;
     paths?: string;
     pathNumber?: number;
@@ -148,7 +148,7 @@ export default class Report {
                         if (!pathsCount[path]) {
                             pathsCount[path] = 0;
                         }
-                        pathsCount[path]++;
+                        pathsCount[path]!++;
                     });
 
                 sortedPathIndex = Object.keys(pathsCount)

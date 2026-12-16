@@ -33,7 +33,7 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Announcement, Env, Message, MonitoredAS} from "../types";
+import type {Alert, Announcement, Env, Message, MonitoredAS, NonEmptyArray} from "../types";
 
 interface NeighborExtra {
     side: "upstream" | "downstream";
@@ -51,15 +51,15 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredASns();
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement" && this.monitored.some(i => message.path.includes(i.asn));
     };
 
-    squashAlerts = (alerts: Alert<Announcement, NeighborExtra>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, NeighborExtra>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -73,7 +73,7 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
         return false;
     };
 
-    monitor = (message: Announcement) =>
+    override monitor = (message: Announcement) =>
         new Promise((resolve, reject) => {
             const path = message.path;
 

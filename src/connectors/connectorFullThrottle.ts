@@ -116,7 +116,7 @@ export default class ConnectorFullThrottle extends Connector {
         ];
     }
 
-    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
+    static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             message = message.data;
             const components: BgpMessage[] = [];
@@ -154,14 +154,16 @@ export default class ConnectorFullThrottle extends Connector {
 
             return components;
         }
+
+        return undefined;
     };
 
-    connect = () =>
+    override connect = () =>
         new Promise((resolve, reject) => {
             resolve(true);
         });
 
-    subscribe = (params: Input) =>
+    override subscribe = (params: Input) =>
         new Promise((resolve, reject) => {
             resolve(true);
             this._startStream();

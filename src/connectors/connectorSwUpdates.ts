@@ -42,11 +42,11 @@ export default class ConnectorSwUpdates extends Connector {
         super(name, params, env);
     }
 
-    static transform = (message: SoftwareUpdate) => {
+    static override transform = (message: SoftwareUpdate) => {
         return [message];
     };
 
-    connect = () =>
+    override connect = () =>
         new Promise((resolve, reject) => {
             resolve(true);
         });
@@ -75,7 +75,7 @@ export default class ConnectorSwUpdates extends Connector {
             });
     };
 
-    subscribe = (input: Input) =>
+    override subscribe = (input: Input) =>
         new Promise((resolve, reject) => {
             if (this.config.checkForUpdatesAtBoot) {
                 setTimeout(this._checkForUpdates, global.EXTERNAL_DELAY_TEST || 20000); // Check after 20 seconds from boot
