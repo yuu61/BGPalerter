@@ -16,6 +16,16 @@ interface QueueItem {
     callback: ValidationCallback;
 }
 
+// The limits of rpki-validator. With a lower value, it downloads the list only once
+const minimumRefreshMinutes: Record<string, number> = {
+    api: 1,
+    cloudflare: 20,
+    ntt: 15,
+    packetvis: 1,
+    ripe: 10,
+    rpkiclient: 5
+};
+
 export interface RpkiResult extends ValidationResult {
     prefix: string;
     origin: AS;
@@ -55,7 +65,7 @@ export default class RpkiUtils {
         }
 
         const provider = this._getVrpProvider();
-        const refreshMinutes = this.params.vrpFile ? null : Math.max(this.params.refreshVrpListMinutes || 0, 1);
+        const refreshMinutes = this._getRefreshMinutes(provider);
         this.params.vrpProvider = provider;
         this.params.refreshVrpListMinutes = refreshMinutes;
 
@@ -119,6 +129,24 @@ export default class RpkiUtils {
         }
 
         return vrpProvider || defaultProvider;
+    };
+
+    _getRefreshMinutes = (provider: string): number | null => {
+        const {vrpFile, refreshVrpListMinutes} = this.params;
+        const minimum = minimumRefreshMinutes[provider] ?? 1;
+
+        if (vrpFile) {
+            return null;
+        }
+
+        if (refreshVrpListMinutes && refreshVrpListMinutes < minimum) {
+            this.logger.log({
+                level: "error",
+                message: `The specified refreshVrpListMinutes is too low for ${provider} (${minimum} minutes will be used).`
+            });
+        }
+
+        return Math.max(refreshVrpListMinutes || 0, minimum);
     };
 
     _loadRpkiValidatorFromVrpProvider = () => {

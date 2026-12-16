@@ -463,6 +463,55 @@ describe("Failures", () => {
         expect(env.errors).to.deep.equal([]);
     }).timeout(asyncTimeout);
 
+    it("the VRP list is refreshed too often", async () => {
+        const RpkiValidator = require("rpki-validator");
+        const RpkiUtils = require("../src/utils/rpkiUtils").default;
+        const url = "http://127.0.0.1:1/";
+        const getMinutes = params => {
+            const env = getEnv({rpki: params});
+            const {refreshVrpListMinutes} = new RpkiUtils(env).params;
+
+            return {minutes: refreshVrpListMinutes, errors: env.errors};
+        };
+        // The limits are not exposed by rpki-validator, so here they are compared with its answers
+        const isAccepted = async (connector, minutes) => {
+            const validator = new RpkiValidator({connector, url, defaultRpkiApi: null, axios: () => Promise.reject()});
+            const error = await validator.preCache(minutes).catch(reason => reason);
+            validator.destroy();
+
+            return !String(error?.message).includes("at most once every");
+        };
+        const {fetch} = globalThis;
+        globalThis.fetch = () => Promise.reject(new Error("no network"));
+
+        try {
+            const limits = await batchPromises(1, [...RpkiValidator.providers, "api"], async vrpProvider => {
+                const params = vrpProvider === "api" ? {url} : {vrpProvider};
+                const {minutes, errors} = getMinutes(params);
+
+                expect(errors).to.deep.equal([]);
+                expect(await isAccepted(vrpProvider, minutes)).to.equal(true);
+
+                // Zero is the same as a missing value
+                const tooLow = minutes - 1;
+                const error = `The specified refreshVrpListMinutes is too low for ${vrpProvider} (${minutes} minutes will be used).`;
+
+                expect(await isAccepted(vrpProvider, tooLow)).to.equal(tooLow === 0);
+                expect(getMinutes({...params, refreshVrpListMinutes: tooLow})).to.deep.equal({
+                    minutes,
+                    errors: tooLow === 0 ? [] : [error]
+                });
+                expect(getMinutes({...params, refreshVrpListMinutes: 30})).to.deep.equal({minutes: 30, errors: []});
+
+                return [vrpProvider, minutes];
+            });
+
+            expect(Object.fromEntries(limits)).to.include({rpkiclient: 5, cloudflare: 20, api: 1});
+        } finally {
+            globalThis.fetch = fetch;
+        }
+    }).timeout(asyncTimeout);
+
     it("reportSyslog has no default template", async () => {
         const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");
