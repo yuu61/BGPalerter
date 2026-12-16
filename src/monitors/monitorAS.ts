@@ -40,91 +40,75 @@ export interface MonitorASParams extends MonitorParams {
 }
 
 export default class MonitorAS extends Monitor<Announcement> {
-
     declare params: MonitorASParams;
     declare thresholdMinPeers: number;
     declare skipPrefixMatch: boolean;
 
     constructor(name: string, channel: string, params: MonitorASParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
-        this.skipPrefixMatch = !!params?.skipPrefixMatch;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 3;
+        this.skipPrefixMatch = Boolean(this.params.skipPrefixMatch);
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         // nothing
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement";
-    };
+    override filter = (message: Message): message is Announcement => message.type === "announcement";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement>>) => {
-        const matchedMessages = alerts.map(alert => alert.matchedMessage);
         const matchPerPrefix: Record<string, string[]> = {};
         const prefixesOut: string[] = [];
 
-        for (let m of matchedMessages) { // Get the number of peers that triggered the alert for each prefix
-            matchPerPrefix[m.prefix] = matchPerPrefix[m.prefix] || [];
-            matchPerPrefix[m.prefix]!.push(m.peer);
+        // Get the peers that triggered the alert for each prefix
+        for (const {
+            matchedMessage: {prefix, peer}
+        } of alerts) {
+            const peers = matchPerPrefix[prefix] || [];
+            peers.push(peer);
+            matchPerPrefix[prefix] = peers;
         }
 
-        for (let p in matchPerPrefix) { // Check if any of the prefixes went above the thresholdMinPeers
-            const peers = [...new Set(matchPerPrefix[p])];
-            if (peers.length >= this.thresholdMinPeers) {
-                prefixesOut.push(p);
+        // Check if any of the prefixes went above the thresholdMinPeers
+        for (const [prefix, peers] of Object.entries(matchPerPrefix)) {
+            if (new Set(peers).size >= this.thresholdMinPeers) {
+                prefixesOut.push(prefix);
             }
         }
 
+        const {originAS, prefix: firstPrefix} = alerts[0].matchedMessage;
+
         if (prefixesOut.length > 1) {
-            return `${matchedMessages[0]!.originAS} is announcing some prefixes which are not in the configured list of announced prefixes: ${prefixesOut}`;
-        } else if (prefixesOut.length === 1) {
-            return `${matchedMessages[0]!.originAS} is announcing ${matchedMessages[0]!.prefix} but this prefix is not in the configured list of announced prefixes`;
+            return `${originAS} is announcing some prefixes which are not in the configured list of announced prefixes: ${prefixesOut}`;
+        }
+        if (prefixesOut.length === 1) {
+            return `${originAS} is announcing ${firstPrefix} but this prefix is not in the configured list of announced prefixes`;
         }
 
         return false;
     };
 
     override monitor = (message: Announcement) =>
-        new Promise((resolve, reject) => {
-
-            const messageOrigin = message.originAS;
-            const messagePrefix = message.prefix;
-            const matchedASRule = this.getMonitoredAsMatch(messageOrigin);
+        new Promise(resolve => {
+            const {originAS, prefix} = message;
+            const matchedASRule = this.getMonitoredAsMatch(originAS);
 
             if (matchedASRule) {
-
-                const matchedPrefixRules = this.getMoreSpecificMatches(messagePrefix, true, false);
+                const matchedPrefixRules = this.getMoreSpecificMatches(prefix, true, false);
+                const id = `${originAS.getId()}-${prefix}`;
 
                 if (this.skipPrefixMatch) {
-                    const skipMatches = matchedPrefixRules.map(i => i.group).flat();
-                    const goodMatches = [matchedASRule.group].flat();
+                    const skipMatches = matchedPrefixRules.flatMap(i => i.group);
 
-                    for (let g of goodMatches) {
-                        if (!skipMatches.includes(g)) {
-                            this.publishAlert(messageOrigin.getId().toString() + "-" + messagePrefix,
-                                messageOrigin.getId(),
-                                {
-                                    ...matchedASRule,
-                                    group: [g]
-                                },
-                                message,
-                                {});
-                        }
+                    for (const group of [matchedASRule.group].flat().filter(i => !skipMatches.includes(i))) {
+                        this.publishAlert(id, originAS.getId(), {...matchedASRule, group: [group]}, message, {});
                     }
-
-                } else if (!matchedPrefixRules.length) {
-
-                    this.publishAlert(messageOrigin.getId().toString() + "-" + messagePrefix,
-                        messageOrigin.getId(),
-                        matchedASRule,
-                        message,
-                        {});
+                } else if (matchedPrefixRules.length === 0) {
+                    this.publishAlert(id, originAS.getId(), matchedASRule, message, {});
                 }
             }
 
             resolve(true);
         });
-
 }

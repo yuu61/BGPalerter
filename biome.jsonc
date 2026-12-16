@@ -1,0 +1,166 @@
+{
+    "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "useIgnoreFile": true
+    },
+    "files": {
+        "includes": ["**/*.ts", "**/*.js"]
+    },
+    "formatter": {
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120,
+        "lineEnding": "lf"
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "double",
+            "trailingCommas": "none",
+            "arrowParentheses": "asNeeded",
+            "bracketSpacing": false
+        }
+    },
+    "assist": {
+        // Sorting the imports changes the order in which the modules are loaded
+        "enabled": false
+    },
+    // All the rules are enabled, except for the ones turned off in "overrides" with their reason.
+    // Fix the code instead of suppressing a rule, see docs/develop.md
+    "linter": {
+        // Without the domains, the groups below don't enable some of the rules (e.g., useArrayFind). The other domains are about frameworks not used here
+        "domains": {
+            "project": "all",
+            "test": "all",
+            "types": "all"
+        },
+        "rules": {
+            // Every rule is an error: with the preset "all", many of them are only "info", which never fails the CI
+            "a11y": "error",
+            "complexity": "error",
+            "correctness": "error",
+            "performance": "error",
+            "security": "error",
+            "style": "error",
+            "suspicious": "error"
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["**"],
+            "linter": {
+                "rules": {
+                    "correctness": {
+                        // This is a Node.js application
+                        "noNodejsModules": "off",
+                        "noProcessGlobal": "off",
+                        // Already verified by TypeScript. This rule doesn't understand "export =" and the CommonJS modules
+                        "noUnresolvedImports": "off",
+                        // The extension would be .ts, but the compiled files are .js
+                        "useImportExtensions": "off",
+                        // Qwik is not used
+                        "useQwikValidLexicalScope": "off"
+                    },
+                    "complexity": {
+                        // The length is mostly due to data (e.g., the alerts expected by the tests). See noExcessiveCognitiveComplexity
+                        "noExcessiveLinesPerFunction": "off",
+                        // The opposite of noPropertyAccessFromIndexSignature, enabled in tsconfig.json
+                        "useLiteralKeys": "off",
+                        // The constructors of the monitors have 5 parameters
+                        "useMaxParams": { "level": "error", "options": { "max": 5 } }
+                    },
+                    "style": {
+                        // Some modules are loaded only when they are needed, after the configuration is ready
+                        "noCommonJs": "off",
+                        // The connectors, monitors, and reports configured by the users are loaded by their default export
+                        "noDefaultExport": "off",
+                        // Path and AS depend on each other
+                        "noExcessiveClassesPerFile": { "level": "error", "options": { "maxClasses": 2 } },
+                        // These rules would only move the code around, or add names that don't say anything more
+                        "noExcessiveLinesPerFile": "off",
+                        "noMagicNumbers": "off",
+                        "noTernary": "off",
+                        // Most of the numbers are AS numbers: they are identifiers, and they must be easy to search
+                        "useNumericSeparators": "off",
+                        // The methods that don't use "this" are meant to be overridden by the connectors, monitors, and reports
+                        "useThisInClassMethods": "off",
+                        "useFilenamingConvention": { "level": "error", "options": { "strictCase": false } },
+                        "useNamingConvention": {
+                            "level": "error",
+                            "options": {
+                                "strictCase": false,
+                                "conventions": [
+                                    // The names used by RIS, RIPEstat, and the other external APIs, or by the user (e.g., HTTP headers)
+                                    {
+                                        "selector": { "kind": "objectLiteralProperty" },
+                                        "formats": ["camelCase", "PascalCase", "snake_case", "CONSTANT_CASE"]
+                                    },
+                                    {
+                                        "selector": { "kind": "typeProperty" },
+                                        "match": "_?(.+)",
+                                        "formats": ["camelCase", "PascalCase", "snake_case", "CONSTANT_CASE"]
+                                    },
+                                    // AS is an acronym
+                                    {
+                                        "selector": { "kind": "class" },
+                                        "match": "AS|(.+)",
+                                        "formats": ["PascalCase"]
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "suspicious": {
+                        // The output of the command line
+                        "noConsole": { "level": "error", "options": { "allow": ["log", "error"] } }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/reports/**"],
+            "linter": {
+                "rules": {
+                    "security": {
+                        // The default (41) considers some templates as secrets
+                        "noSecrets": { "level": "error", "options": { "entropyThreshold": 45 } }
+                    },
+                    "suspicious": {
+                        // ${} is the format of the templates written by the users, see docs/context.md
+                        "noTemplateCurlyInString": "off"
+                    }
+                }
+            }
+        },
+        {
+            // The declarations follow the structure of the packages they describe
+            "includes": ["types/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noExcessiveClassesPerFile": "off",
+                        "noNamespace": "off",
+                        "useVarsOnTop": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["tests/**"],
+            "javascript": { "globals": ["describe", "it"] },
+            "linter": {
+                "rules": {
+                    "security": {
+                        // The default (41) considers the alert IDs and the expected messages as secrets
+                        "noSecrets": { "level": "error", "options": { "entropyThreshold": 50 } }
+                    },
+                    "style": {
+                        // The fake monitors and reports are defined in the test using them
+                        "noExcessiveClassesPerFile": "off"
+                    }
+                }
+            }
+        }
+    ]
+}

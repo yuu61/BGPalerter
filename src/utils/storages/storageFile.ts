@@ -1,7 +1,7 @@
 import Storage from "../storage";
 import type {StorageParams, StoredItem} from "../storage";
 import type {LoadedConfig} from "../../types";
-import fs from "fs";
+import fs from "node:fs";
 
 export default class StorageFile extends Storage {
     declare directory: string;
@@ -15,15 +15,15 @@ export default class StorageFile extends Storage {
             if (!fs.existsSync(this.directory)) {
                 fs.mkdirSync(this.directory, {recursive: true});
             }
-        } catch (error) {
+        } catch {
             this.enabled = false;
         }
-    };
+    }
 
     override _set = (key: string, value: StoredItem): Promise<unknown> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
-                const file = this.directory + key + ".json";
+                const file = `${this.directory}${key}.json`;
                 try {
                     fs.writeFileSync(file, JSON.stringify(value));
                     resolve(true);
@@ -38,7 +38,7 @@ export default class StorageFile extends Storage {
     override _get = (key: string): Promise<StoredItem | null> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
-                const file = this.directory + key + ".json";
+                const file = `${this.directory}${key}.json`;
                 try {
                     if (fs.existsSync(file)) {
                         resolve(JSON.parse(fs.readFileSync(file, "utf8")));

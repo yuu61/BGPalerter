@@ -33,34 +33,29 @@
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
 const asyncTimeout = 20000;
 
 const Config = require("../../src/config/config").default;
 
 const ConfigTest = function () {
-
     this.retrieve = () => {
-        const data = (new Config()).default;
+        const data = new Config().default;
 
         data.test = true;
 
         return data;
     };
 
-    this.save = () => {
-        return true;
-    };
+    this.save = () => true;
 };
 
-describe("External Connector", function () {
-
-    it("load external connector", function () {
+describe("External Connector", () => {
+    it("load external connector", () => {
         const Worker = require("../../src/worker").default;
         const worker = new Worker({volume, configConnector: ConfigTest});
-        const config = worker.config;
+        const {config} = worker;
         expect(config.test).to.equal(true);
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 });

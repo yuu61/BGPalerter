@@ -35,33 +35,30 @@ import type Connector from "./connectors/connector";
 import type Input from "./inputs/input";
 
 export default class ConnectorFactory {
-
     declare connectors: Record<string, Connector>;
 
     constructor() {
         this.connectors = {};
     }
 
-    getConnector = (name: string) => {
-        return this.connectors[name];
-    };
+    getConnector = (name: string) => this.connectors[name];
 
-    getConnectors = () => {
-        return Object.keys(this.connectors).map(name => this.connectors[name]!);
-    };
+    getConnectors = () => Object.values(this.connectors);
 
     loadConnectors = () => {
         const connectors = Object.keys(this.connectors);
         if (connectors.length === 0) {
-
-            for (let connector of env.config.connectors) {
-                this.connectors[connector.name] = new connector.class(connector.name, connector.params || {}, env);
+            for (const connector of env.config.connectors) {
+                this.connectors[connector.name] = new connector.class(
+                    connector.name,
+                    (connector.params || {}) as never,
+                    env
+                );
             }
         }
     };
 
     _connectConnector = (connector: Connector) => {
-
         connector.onError(error => {
             logger.log({
                 level: "error",
@@ -72,7 +69,7 @@ export default class ConnectorFactory {
         connector.onConnect(message => {
             logger.log({
                 level: "info",
-                message: message
+                message
             });
         });
 
@@ -85,21 +82,20 @@ export default class ConnectorFactory {
             } else {
                 logger.log({
                     level: "info",
-                    message: connector.name + " disconnected"
+                    message: `${connector.name} disconnected`
                 });
             }
         });
 
-        return connector.connect()
-            .catch(error => {
-                // If not connected log the error and move on
-                if (error) {
-                    logger.log({
-                        level: "error",
-                        message: error
-                    });
-                }
-            });
+        return connector.connect().catch(error => {
+            // If not connected log the error and move on
+            if (error) {
+                logger.log({
+                    level: "error",
+                    message: error
+                });
+            }
+        });
     };
 
     connectConnectors = (params: Input) =>
@@ -109,21 +105,20 @@ export default class ConnectorFactory {
             if (connectors.length === 0) {
                 reject(new Error("No connections available"));
             } else {
-                const calls = connectors
-                    .map(connector => {
-                        return this._connectConnector(connector)
-                            .then(() => {
-                                connector.subscribe(params);
-                            })
-                            .catch((error) => {
-                                if (error) {
-                                    logger.log({
-                                        level: "error",
-                                        message: error
-                                    });
-                                }
-                            });
-                    });
+                const calls = connectors.map(connector =>
+                    this._connectConnector(connector)
+                        .then(() => {
+                            connector.subscribe(params);
+                        })
+                        .catch(error => {
+                            if (error) {
+                                logger.log({
+                                    level: "error",
+                                    message: error
+                                });
+                            }
+                        })
+                );
 
                 resolve(Promise.all(calls));
             }

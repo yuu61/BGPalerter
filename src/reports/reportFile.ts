@@ -31,7 +31,7 @@
  */
 
 import Report from "./report";
-import fs from "fs";
+import fs from "node:fs";
 import type {ReportParams} from "./report";
 import type {AlertGroup, Env} from "../types";
 
@@ -41,7 +41,6 @@ export interface ReportFileParams extends ReportParams {
 }
 
 export default class ReportFile extends Report {
-
     declare params: ReportFileParams;
     declare persistAlerts?: boolean | undefined;
     declare alertsDirectory: string;
@@ -86,7 +85,7 @@ export default class ReportFile extends Report {
         }
     };
 
-    override report = (message: string, content: AlertGroup) => {
+    override report = (_message: string, content: AlertGroup) => {
         this.logger.log({
             level: "verbose",
             message: content.message

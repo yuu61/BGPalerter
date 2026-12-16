@@ -30,7 +30,7 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import * as Sentry from "@sentry/node";
+import {init} from "@sentry/node";
 import type ConnectorFactory from "../connectorFactory";
 
 export interface SentryModuleParams {
@@ -38,15 +38,9 @@ export interface SentryModuleParams {
 }
 
 export default class SentryModule {
-
-    constructor(connectors: ConnectorFactory, params: SentryModuleParams) {
-
+    constructor(_connectors: ConnectorFactory, params: SentryModuleParams) {
         if (params.dsn) {
-            Sentry.init({dsn: params.dsn});
+            init({dsn: params.dsn});
         }
-
-    };
-
+    }
 }
-
-

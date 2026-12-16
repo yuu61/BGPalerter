@@ -42,17 +42,16 @@ export interface UptimeHealthcheckParams {
 }
 
 export default class UptimeHealthcheck extends Uptime {
-
     declare params: UptimeHealthcheckParams;
 
     constructor(connectors: ConnectorFactory, params: UptimeHealthcheckParams) {
         super(connectors, params);
 
         setInterval(this.check, params.intervalSeconds * 1000);
-    };
+    }
 
     check = () => {
-        const method = ["get", "post"].includes(this.params.method!) ? this.params.method! : "get";
+        const method = this.params.method === "post" ? "post" : "get";
         const status = this.getCurrentStatus();
 
         if (status.warning === false) {
@@ -66,17 +65,12 @@ export default class UptimeHealthcheck extends Uptime {
                 query.data = status;
             }
 
-            this.axios(query)
-                .catch(error => {
-                    env.logger.log({
-                        level: "error",
-                        message: `UptimeHealthcheck cannot send heartbeat: ${error.message}`
-                    });
+            this.axios(query).catch(error => {
+                env.logger.log({
+                    level: "error",
+                    message: `UptimeHealthcheck cannot send heartbeat: ${error.message}`
                 });
+            });
         }
     };
-
-
 }
-
-

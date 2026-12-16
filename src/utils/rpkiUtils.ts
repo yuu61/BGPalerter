@@ -1,5 +1,5 @@
 import RpkiValidator from "rpki-validator";
-import fs from "fs";
+import fs from "node:fs";
 import axiosEnrich from "./axiosEnrich";
 import axios from "redaxios";
 import moment from "moment";
@@ -7,6 +7,14 @@ import fingerprint from "object-fingerprint";
 import type {Metadata, ValidationResult, ValidatorOptions, Vrp} from "rpki-validator";
 import type {AS} from "../model";
 import type {Announcement, Env, LoadedConfig, Logger, MatchedRule, NonEmptyArray, RpkiConfig} from "../types";
+
+type ValidationCallback = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => void;
+
+interface QueueItem {
+    message: Announcement;
+    matchedRule: MatchedRule;
+    callback: ValidationCallback;
+}
 
 export interface RpkiResult extends ValidationResult {
     prefix: string;
@@ -17,14 +25,6 @@ export interface RpkiStatus {
     data: boolean;
     stale: boolean;
     provider: string;
-}
-
-type ValidationCallback = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => void;
-
-interface QueueItem {
-    message: Announcement;
-    matchedRule: MatchedRule;
-    callback: ValidationCallback;
 }
 
 export default class RpkiUtils {
@@ -49,73 +49,83 @@ export default class RpkiUtils {
         this.logger = env.logger;
         this.userAgent = `${this.clientId}/${env.version}`;
         const defaultMarkDataAsStaleAfterMinutes = 120;
-        const providers: NonEmptyArray<string> = [...RpkiValidator.providers, "api"];
 
-        if (this.params?.preCacheROAs === false) {
+        if (this.params.preCacheROAs === false) {
             throw new Error("The preCacheROAs parameter is not supported anymore");
         }
 
-        if (this.params.url || this.params.vrpProvider === "api") {
-            this.params.vrpProvider = "api";
-            if (!this.params.url) {
-                this.params.vrpProvider = providers[0];
-                this.params.url = null;
-                this.logger.log({
-                    level: "error",
-                    message: "No url provided for the vrps api. Using default vrpProvider."
-                });
-            }
-        }
+        const provider = this._getVrpProvider();
+        const refreshMinutes = this.params.vrpFile ? null : Math.max(this.params.refreshVrpListMinutes || 0, 1);
+        this.params.vrpProvider = provider;
+        this.params.refreshVrpListMinutes = refreshMinutes;
 
-        if (this.params.vrpFile) {
-            this.params.vrpProvider = "external";
-            this.params.refreshVrpListMinutes = null;
-        } else {
-            if (!this.params.vrpProvider) {
-                this.params.vrpProvider = providers[0];
-            } else if (!providers.includes(this.params.vrpProvider)) {
-                this.params.vrpProvider = providers[0];
-                this.logger.log({
-                    level: "error",
-                    message: "The specified vrpProvider is not valid. Using default vrpProvider."
-                });
-            }
-            this.params.refreshVrpListMinutes = Math.max(this.params.refreshVrpListMinutes || 0, 1);
-        }
-
-        if (this.params.markDataAsStaleAfterMinutes !== undefined) {
-            if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes!) { // With vrpFile it is null, which is compared as 0
-                this.logger.log({
-                    level: "error",
-                    message: `The specified markDataAsStaleAfterMinutes cannot be <= of refreshVrpListMinutes (${defaultMarkDataAsStaleAfterMinutes} minutes will be used).`
-                });
-                this.params.markDataAsStaleAfterMinutes = defaultMarkDataAsStaleAfterMinutes;
-            }
+        if (
+            this.params.markDataAsStaleAfterMinutes !== undefined &&
+            this.params.markDataAsStaleAfterMinutes <= (refreshMinutes ?? 0)
+        ) {
+            this.logger.log({
+                level: "error",
+                message: `The specified markDataAsStaleAfterMinutes cannot be <= of refreshVrpListMinutes (${defaultMarkDataAsStaleAfterMinutes} minutes will be used).`
+            });
+            this.params.markDataAsStaleAfterMinutes = defaultMarkDataAsStaleAfterMinutes;
         }
 
         this.status = {
             data: true,
             stale: false,
-            provider: this.params.vrpProvider
+            provider
         };
 
         this._loadRpkiValidator();
 
-        if (this.params.markDataAsStaleAfterMinutes! > 0) { // False if undefined
+        const staleMinutes = this.params.markDataAsStaleAfterMinutes ?? 0;
+        if (staleMinutes > 0) {
             this._markAsStale();
-            setInterval(this._markAsStale, this.params.markDataAsStaleAfterMinutes! * 60 * 1000);
+            setInterval(this._markAsStale, staleMinutes * 60 * 1000);
         }
 
         this.queue = [];
         setInterval(this._validateQueue, 500); // Periodically validate prefixes-origin pairs
+    }
+
+    _getVrpProvider = (): string => {
+        const {url, vrpProvider, vrpFile} = this.params;
+        const [defaultProvider] = RpkiValidator.providers;
+        const isApi = Boolean(url) || vrpProvider === "api";
+
+        if (isApi && !url) {
+            this.params.url = null;
+            this.logger.log({
+                level: "error",
+                message: "No url provided for the vrps api. Using default vrpProvider."
+            });
+        }
+
+        if (vrpFile) {
+            return "external";
+        }
+
+        if (isApi) {
+            return url ? "api" : defaultProvider;
+        }
+
+        if (vrpProvider && !RpkiValidator.providers.includes(vrpProvider)) {
+            this.logger.log({
+                level: "error",
+                message: "The specified vrpProvider is not valid. Using default vrpProvider."
+            });
+
+            return defaultProvider;
+        }
+
+        return vrpProvider || defaultProvider;
     };
 
     _loadRpkiValidatorFromVrpProvider = () => {
-
         if (!this.rpki) {
             const rpkiValidatorOptions: ValidatorOptions = {
                 defaultRpkiApi: null,
-                connector: this.params.vrpProvider!, // Set by the constructor
+                connector: this.status.provider,
                 clientId: this.clientId,
                 advancedStatsRefreshRateMinutes: this.params.advancedStatsRefreshRateMinutes ?? 120,
                 axios: axiosEnrich(axios, this.userAgent)
@@ -133,7 +143,8 @@ export default class RpkiUtils {
     _watchVrpFile = (vrpFile: string) => {
         this._watchedVrpFile = vrpFile;
 
-        this._vrpFileWatcher = () => { // Watch the external file to refresh the list
+        this._vrpFileWatcher = () => {
+            // Watch the external file to refresh the list
             if (this.watchFileTimer) {
                 clearTimeout(this.watchFileTimer);
             }
@@ -143,10 +154,10 @@ export default class RpkiUtils {
                     message: "VRPs reloaded due to file change."
                 });
                 this._loadRpkiValidatorFromVrpFile(vrpFile);
-            }, global.EXTERNAL_DELAY_TEST || 3000);
+            }, globalThis.EXTERNAL_DELAY_TEST || 3000);
         };
 
-        fs.watchFile(vrpFile, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._vrpFileWatcher); // 5007 is the default of Node.js
+        fs.watchFile(vrpFile, {interval: globalThis.EXTERNAL_DELAY_TEST || 5007}, this._vrpFileWatcher); // 5007 is the default of Node.js
     };
 
     stopWatching = () => {
@@ -157,40 +168,36 @@ export default class RpkiUtils {
         }
     };
 
-    _loadRpkiValidatorFromVrpFile = (vrpFile: string) => {
+    _setVrps = (vrps: Vrp[]) => {
+        if (this.rpki) {
+            this.rpki.empty();
+        } else {
+            this.rpki = new RpkiValidator({
+                defaultRpkiApi: null,
+                connector: "external",
+                clientId: this.clientId
+            });
+        }
 
+        this.rpki.setVRPs(vrps);
+        this._preCache();
+    };
+
+    _loadRpkiValidatorFromVrpFile = (vrpFile: string) => {
         if (fs.existsSync(vrpFile)) {
             try {
-                let vrps = JSON.parse(fs.readFileSync(vrpFile, "utf8"));
+                const content: Vrp[] | {roas?: Vrp[]} | null = JSON.parse(fs.readFileSync(vrpFile, "utf8"));
+                const vrps = (Array.isArray(content) ? content : content?.roas) || [];
 
-                if (vrps) {
-                    if (vrps.roas && vrps.roas.length) {
-                        vrps = vrps.roas;
-                    }
-                    if (vrps.length > 0) {
-
-                        if (this.rpki) {
-                            this.rpki.empty();
-                        } else {
-                            this.rpki = new RpkiValidator({
-                                defaultRpkiApi: null,
-                                connector: "external",
-                                clientId: this.clientId
-                            });
-                        }
-
-                        this.rpki.setVRPs(vrps);
-                        this._preCache();
-
-                    } else {
-                        this.logger.log({
-                            level: "error",
-                            message: "The provided VRPs file is empty. Using default vrpProvider."
-                        });
-                    }
+                if (vrps.length > 0) {
+                    this._setVrps(vrps);
+                } else {
+                    this.logger.log({
+                        level: "error",
+                        message: "The provided VRPs file is empty. Using default vrpProvider."
+                    });
                 }
-
-            } catch (error) {
+            } catch {
                 this.logger.log({
                     level: "error",
                     message: "The provided VRPs file cannot be parsed. Using default vrpProvider."
@@ -207,7 +214,7 @@ export default class RpkiUtils {
     };
 
     _loadRpkiValidator = () => {
-        if (!!this.params.vrpFile) {
+        if (this.params.vrpFile) {
             const vrpFile = this.config.volume + this.params.vrpFile;
             this._loadRpkiValidatorFromVrpFile(vrpFile);
             this._watchVrpFile(vrpFile);
@@ -216,8 +223,8 @@ export default class RpkiUtils {
         }
     };
 
-    _preCache = () => {
-        return this.rpki
+    _preCache = () =>
+        this.rpki
             .preCache(this.params.refreshVrpListMinutes)
             .then(data => {
                 this.status.data = true;
@@ -233,31 +240,32 @@ export default class RpkiUtils {
                 }
                 this._cannotDownloadErrorOnce = true;
             });
-    };
 
     _validateQueue = () => {
-        const batch: Record<string, QueueItem[]> = {};
+        const batch = new Map<string, NonEmptyArray<QueueItem>>();
 
-        for (let {message, matchedRule, callback} of this.queue) {
-            const key = message.originAS.getId() + "-" + message.prefix;
-            batch[key] = batch[key] || [];
-            batch[key].push({message, matchedRule, callback});
+        for (const item of this.queue) {
+            const key = `${item.message.originAS.getId()}-${item.message.prefix}`;
+            const items = batch.get(key);
+
+            if (items) {
+                items.push(item);
+            } else {
+                batch.set(key, [item]);
+            }
         }
         this.queue = [];
 
-        this.validateBatch(Object
-            .values(batch)
-            .map((elements) => {
-                const {message} = elements[0]!;
-                return {
-                    prefix: message.prefix,
-                    origin: message.originAS
-                };
+        this.validateBatch(
+            [...batch.values()].map(([{message}]) => ({
+                prefix: message.prefix,
+                origin: message.originAS
             }))
+        )
             .then((results = []) => {
-                for (let result of results) {
-                    const key = result.origin.getId() + "-" + result.prefix;
-                    for (let {message, matchedRule, callback} of batch[key]!) {
+                for (const result of results) {
+                    const items = batch.get(`${result.origin.getId()}-${result.prefix}`) || [];
+                    for (const {message, matchedRule, callback} of items) {
                         callback(result, message, matchedRule);
                     }
                 }
@@ -277,66 +285,46 @@ export default class RpkiUtils {
     };
 
     validate = (prefix: string, origin: AS) => {
-        return this.validateBatch([{prefix, origin}])
-            // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
-            .then(results => results[0]);
+        return (
+            this.validateBatch([{prefix, origin}])
+                // @ts-expect-error if the validation failed there are no results, and the promise is rejected with a TypeError
+                .then(results => results[0])
+        );
     };
 
-    validateBatch = (batch: { prefix: string, origin: AS }[]): Promise<RpkiResult[] | undefined> => {
-        return this._preCache()
-            .then(() => {
-                return Promise.all(batch
-                    .map(({prefix, origin}) => {
+    _validateOrigin = async ({prefix, origin}: {prefix: string; origin: AS}): Promise<RpkiResult> => {
+        const [firstOrigin] = origin.numbers;
+        const result = await this.rpki.validate(prefix, firstOrigin, true);
 
-                        return this.rpki.validate(prefix, [origin.getValue()].flat()?.[0]!, true) // Validate first origin
-                            .then(result => {
+        // AS SET are always invalid
+        if (origin.isASset()) {
+            return {valid: false, covering: result?.covering ?? [], prefix, origin};
+        }
 
-                                if (origin.isASset()) { // AS SET are always invalid
+        return {
+            ...result,
+            valid: result?.valid ?? null,
+            covering: result?.covering ?? [],
+            prefix,
+            origin
+        };
+    };
 
-                                    return {
-                                        valid: false,
-                                        covering: result?.covering ?? [],
-                                        prefix,
-                                        origin
-                                    };
-                                } else if (result) {
-
-                                    return {
-                                        ...result,
-                                        prefix,
-                                        origin
-                                    };
-                                } else {
-
-                                    return {
-                                        valid: null,
-                                        covering: [],
-                                        prefix,
-                                        origin
-                                    };
-                                }
-                            });
-                    }))
-                    .catch((error): undefined => {
-                        this.logger.log({
-                            level: "error",
-                            message: "RPKI validation failed due to:" + error
-                        });
-                    });
+    validateBatch = (batch: {prefix: string; origin: AS}[]): Promise<RpkiResult[] | undefined> =>
+        this._preCache()
+            .then(() => Promise.all(batch.map(this._validateOrigin)))
+            .catch((error): undefined => {
+                this.logger.log({
+                    level: "error",
+                    message: `RPKI validation failed due to:${error}`
+                });
             });
-    };
 
-    getVRPs = (): Vrp[] => {
-        return this.rpki.toArray();
-    };
+    getVRPs = (): Vrp[] => this.rpki.toArray();
 
-    getMetadata = (): Metadata => {
-        return this.rpki.getMetadata();
-    };
+    getMetadata = (): Metadata => this.rpki.getMetadata();
 
-    getStatus = (): RpkiStatus => {
-        return this.status;
-    };
+    getStatus = (): RpkiStatus => this.status;
 
     _markAsStale = () => {
         const digest = fingerprint(this.getVRPs());
@@ -364,8 +352,6 @@ export default class RpkiUtils {
         this.oldDigest = digest;
     };
 
-    getExpiringElements = (vrp: Vrp, expires: number) => {
-        return this.rpki.getExpiringElements(vrp, expires, moment.utc().unix());
-    };
-
+    getExpiringElements = (vrp: Vrp, expires: number) =>
+        this.rpki.getExpiringElements(vrp, expires, moment.utc().unix());
 }

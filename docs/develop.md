@@ -11,6 +11,8 @@ To start development see how to install the source [here](installation.md#runnin
 
 * `npm run typecheck` to check the types (the build doesn't check them)
 
+* `npm run lint` to check the code style and the common mistakes with [Biome](https://biomejs.dev/), `npm run lint-fix` to format the code and apply the safe fixes
+
 * `npm run inspect` to run the application with the inspect flag, which allows profiling in Chrome (chrome://inspect).
 
 * `npm run build` to compile and build OS native applications
@@ -29,6 +31,16 @@ The source code is written in TypeScript, the tests are in JavaScript. Babel rem
 * An optional property cannot be explicitly set to `undefined` (`exactOptionalPropertyTypes`). If it can be, add `| undefined` to its type, but first check that the `undefined` doesn't overwrite a default value (e.g., with `Object.assign`).
 * Two checks are not enabled on purpose: `noUnusedParameters`, since many parameters document the signature to implement, and `erasableSyntaxOnly`, since it doesn't allow `export =`.
 * The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
+
+## Biome notes
+
+Biome formats and checks the `.ts` and `.js` files, the configuration is in `biome.jsonc`. The CI fails if there are errors or warnings.
+
+* All the stable rules are enabled as errors, except for the ones turned off in `biome.jsonc`. The reason is written next to each of them.
+* If a rule reports a problem, fix the code. Use `// biome-ignore <rule>: <reason>` only if the code cannot be written in another way.
+* If a rule would need many suppressions, or if it only makes the code more complex without making it safer, turn it off in `biome.jsonc` and write the reason.
+* To merge the changes of the original repository, use `git merge -Xignore-cr-at-eol`. Many of its files have CRLF line endings, while here the `.ts` and `.js` files have LF: without the option, almost every change is a conflict.
+* Review the fixes before using `--unsafe`: some of them change the behavior (e.g., the ones replacing `==` and `isNaN`).
 
 ## Composition notes
 

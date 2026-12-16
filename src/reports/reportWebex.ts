@@ -36,26 +36,25 @@ import type {AlertGroup, Env} from "../types";
 
 export interface ReportWebexParams extends ReportParams {
     hooks?: Record<string, string>;
+    userGroups?: Record<string, string>;
 }
 
 export default class ReportWebex extends Report {
-
     declare params: ReportWebexParams;
 
     constructor(channels: string[], params: ReportWebexParams, env: Env) {
         super(channels, params, env);
 
-
         if (!this.getUserGroup("default")) {
             this.logger.log({
                 level: "error",
-                message: `Webex is not enabled: no default group defined`
+                message: "Webex is not enabled: no default group defined"
             });
             this.enabled = false;
         }
-    };
+    }
 
-    override getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string | undefined => {
         const groups = this.params.hooks || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
@@ -75,28 +74,22 @@ export default class ReportWebex extends Report {
             data: {
                 markdown: `**${message}**: ${content.message}`
             }
-        })
-            .catch((error) => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        }).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
     override report = (message: string, content: AlertGroup) => {
         if (this.enabled) {
-            let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
-
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
-
-            for (let group of groups) {
+            for (const group of this._getGroups(content)) {
                 const url = this.getUserGroup(group);
                 if (url) {
                     this._sendWebexMessage(url, message, content);
                 }
             }
         }
-
     };
 }

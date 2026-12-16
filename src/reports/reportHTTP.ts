@@ -41,11 +41,11 @@ export interface ReportHTTPParams extends ReportParams {
     headers?: Record<string, string>;
     isTemplateJSON?: boolean;
     hooks?: Record<string, string>;
+    userGroups?: Record<string, string>;
     templates: Record<string, string>;
 }
 
 export default class ReportHTTP extends Report {
-
     declare params: ReportHTTPParams;
     declare name: string;
     declare method: string;
@@ -54,10 +54,9 @@ export default class ReportHTTP extends Report {
     constructor(channels: string[], params: ReportHTTPParams, env: Env) {
         super(channels, params, env);
 
-        // @ts-expect-error the left side is always used, hence the configured name is ignored
-        this.name = "reportHTTP" || this.params.name;
+        this.name = "reportHTTP"; // The configured name is ignored
         this.enabled = true;
-        this.method = (this.params?.method ?? "post").toLowerCase();
+        this.method = (this.params.method ?? "post").toLowerCase();
 
         if (!["post", "put", "patch", "delete"].includes(this.method)) {
             this.logger.log({
@@ -81,13 +80,13 @@ export default class ReportHTTP extends Report {
         }
     }
 
-    override getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string | undefined => {
         const groups = this.params.hooks || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
     };
 
-    getTemplate = (group: string | string[], channel: string, content: AlertGroup): string => {
+    getTemplate = (_group: string | string[], channel: string, _content: AlertGroup): string => {
         // @ts-expect-error without a default template, the alerts of the channels not configured are lost with a TypeError
         return this.params.templates[channel] || this.params.templates["default"];
     };
@@ -97,7 +96,7 @@ export default class ReportHTTP extends Report {
         if (url) {
             const context = this.getContext(channel, content);
 
-            if (this.params.showPaths! > 0 && context.pathNumber! > 0) { // False if undefined
+            if ((this.params.showPaths ?? 0) > 0 && (context.pathNumber ?? 0) > 0) {
                 context.summary = `${context.summary}. Top ${context.pathNumber} most used AS paths: ${context.paths}.`;
             }
             const blob = this.parseTemplate(this.getTemplate(group, channel, content), context);
@@ -111,24 +110,19 @@ export default class ReportHTTP extends Report {
                 url,
                 method: this.method as NonNullable<Options["method"]>,
                 headers: this.headers,
-                data: (this.params.isTemplateJSON) ? JSON.parse(blob) : blob
-            })
-                .catch((error) => {
-                    this.logger.log({
-                        level: "error",
-                        message: error
-                    });
+                data: this.params.isTemplateJSON ? JSON.parse(blob) : blob
+            }).catch(error => {
+                this.logger.log({
+                    level: "error",
+                    message: error
                 });
+            });
         }
     };
 
     override report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
-            let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
-
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
-
-            for (let group of groups) {
+            for (const group of this._getGroups(content)) {
                 this._sendHTTPMessage(group, channel, content);
             }
         }

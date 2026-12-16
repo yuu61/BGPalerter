@@ -30,10 +30,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import cluster from "cluster";
-import fs from "fs";
+import cluster from "node:cluster";
+import fs from "node:fs";
 import inputYml from "./inputs/inputYml"; // Default input connector
-import type {Worker as ClusterWorker} from "cluster";
+import type {Worker as ClusterWorker} from "node:cluster";
+import type Consumer from "./consumer";
 import type Input from "./inputs/input";
 import type PubSub from "./utils/pubSub";
 import type {ConfigConnectorConstructor, Env, InputConnectorConstructor, LoadedConfig, Logger} from "./types";
@@ -52,37 +53,39 @@ export default class Worker {
     declare input: Input;
     declare pubSub: PubSub;
     declare version: string;
+    declare consumer?: Consumer; // Undefined in the primary process, with multiProcess
+    declare processMonitors: unknown[];
 
     constructor({configFile, volume, configConnector, inputConnector, groupFile}: WorkerParams) {
-        global.EXTERNAL_CONFIG_CONNECTOR = global.EXTERNAL_CONFIG_CONNECTOR || configConnector;
-        global.EXTERNAL_INPUT_CONNECTOR = global.EXTERNAL_INPUT_CONNECTOR || inputConnector;
-        global.EXTERNAL_CONFIG_FILE = global.EXTERNAL_CONFIG_FILE || configFile;
-        global.EXTERNAL_GROUP_FILE = global.EXTERNAL_GROUP_FILE || groupFile;
-        global.EXTERNAL_VOLUME_DIRECTORY = global.EXTERNAL_VOLUME_DIRECTORY || volume;
+        globalThis.EXTERNAL_CONFIG_CONNECTOR = globalThis.EXTERNAL_CONFIG_CONNECTOR || configConnector;
+        globalThis.EXTERNAL_INPUT_CONNECTOR = globalThis.EXTERNAL_INPUT_CONNECTOR || inputConnector;
+        globalThis.EXTERNAL_CONFIG_FILE = globalThis.EXTERNAL_CONFIG_FILE || configFile;
+        globalThis.EXTERNAL_GROUP_FILE = globalThis.EXTERNAL_GROUP_FILE || groupFile;
+        globalThis.EXTERNAL_VOLUME_DIRECTORY = globalThis.EXTERNAL_VOLUME_DIRECTORY || volume;
 
         const env: Env = require("./env");
 
         this.config = env.config;
         this.logger = env.logger;
-        this.input = new (global.EXTERNAL_INPUT_CONNECTOR || inputYml)(env);
+        this.input = new (globalThis.EXTERNAL_INPUT_CONNECTOR || inputYml)(env);
         this.pubSub = env.pubSub;
         this.version = env.version;
+        this.processMonitors = [];
 
         if (!this.config.multiProcess) {
-            const Consumer = (require("./consumer") as typeof import("./consumer")).default;
-
             this.main();
-            new Consumer(env, this.input);
-
+            this.consumer = this._createConsumer(env);
+        } else if (cluster.isPrimary) {
+            this.main(cluster.fork());
         } else {
-            if (cluster.isMaster) {
-                this.main(cluster.fork());
-            } else {
-                const Consumer = (require("./consumer") as typeof import("./consumer")).default;
-                new Consumer(env, this.input);
-            }
+            this.consumer = this._createConsumer(env);
         }
+    }
 
+    _createConsumer = (env: Env) => {
+        const ConsumerClass = (require("./consumer") as typeof import("./consumer")).default;
+
+        return new ConsumerClass(env, this.input);
     };
 
     main = (worker?: ClusterWorker) => {
@@ -98,7 +101,7 @@ export default class Worker {
             } catch (error) {
                 this.logger.log({
                     level: "error",
-                    message: "Cannot write pid file: " + error
+                    message: `Cannot write pid file: ${error}`
                 });
             }
         }
@@ -108,51 +111,50 @@ export default class Worker {
         if (this.config.uptimeMonitor) {
             this.logger.log({
                 level: "error",
-                message: "The uptime monitor configuration changed. Please see the documentation https://github.com/nttgin/BGPalerter/blob/main/docs/process-monitors.md"
+                message:
+                    "The uptime monitor configuration changed. Please see the documentation https://github.com/nttgin/BGPalerter/blob/main/docs/process-monitors.md"
             });
         }
 
         if (this.config.processMonitors) {
-            for (let uptimeEntry of this.config.processMonitors) {
-                const UptimeModule = require("./processMonitors/" + uptimeEntry.file).default;
-                new UptimeModule(connectorFactory, uptimeEntry.params);
+            for (const uptimeEntry of this.config.processMonitors) {
+                const UptimeModule = require(`./processMonitors/${uptimeEntry.file}`).default;
+                this.processMonitors.push(new UptimeModule(connectorFactory, uptimeEntry.params));
             }
         }
 
         const bufferCleaningInterval = 200;
         this.config.maxMessagesPerSecond = this.config.maxMessagesPerSecond || 6000;
-        const buffer = new LossyBuffer(parseInt(this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval) as unknown as string), bufferCleaningInterval, this.logger);
+        const buffer = new LossyBuffer(
+            Math.trunc(this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval)),
+            bufferCleaningInterval,
+            this.logger
+        );
         connectorFactory.loadConnectors();
 
         for (const connector of connectorFactory.getConnectors()) {
-
-            connector.onMessage((message) => {
+            connector.onMessage(message => {
                 buffer.add({
                     connector: connector.name,
                     message
                 });
             });
             if (worker) {
-                buffer.onData((message) => {
+                buffer.onData(message => {
                     worker.send(message);
                 });
             } else {
-                buffer.onData((message) => {
+                buffer.onData(message => {
                     this.pubSub.publish("data", message);
                 });
             }
-
         }
 
-        return connectorFactory
-            .connectConnectors(this.input)
-            .catch(error => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        return connectorFactory.connectConnectors(this.input).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 }
-
-

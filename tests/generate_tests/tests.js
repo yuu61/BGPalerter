@@ -31,137 +31,64 @@
  */
 
 const chai = require("chai");
-const fs = require("fs");
+const fs = require("node:fs");
 const yaml = require("js-yaml");
 const chaiSubset = require("chai-subset");
 require("../helpers/cacheDownloads");
 const generatePrefixes = require("../../src/generatePrefixesList");
-const expect = chai.expect;
+const {expect} = chai;
 const asyncTimeout = 120000;
 chai.use(chaiSubset);
 
-global.EXTERNAL_CONFIG_FILE = "tests/generate_tests/config.test.yml";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/generate_tests/config.test.yml";
 
-describe("Prefix List", function () {
+const readYaml = file => yaml.load(fs.readFileSync(file, "utf8"));
 
-    it("generate file - default group - exclude 1 prefix", function (done) {
-        const asns = ["3333"];
-        const outputFile = "tests/generate_tests/prefixes.yml";
-        const originalFile = "tests/generate_tests/prefixes.final.default.yml";
+const generate = async parameters => {
+    const asns = ["3333"];
+    const prefixList = await generatePrefixes({
+        asnList: asns,
+        exclude: [],
+        excludeDelegated: true,
+        prefixes: null,
+        monitoredASes: asns,
+        debug: false,
+        historical: true,
+        group: null,
+        append: false,
+        logger: () => null,
+        ...parameters
+    });
 
-        const inputParameters = {
-            asnList: asns,
-            outputFile,
-            exclude: ["2001:67c:2e8::/48"],
-            excludeDelegated: true,
-            prefixes: null,
-            monitoredASes: asns,
-            debug: false,
-            historical: true,
-            group: null,
-            append: false,
-            logger: () => {}
-        };
-        generatePrefixes(inputParameters)
-            .then(content => {
-                fs.writeFileSync(outputFile, yaml.dump(content));
+    return yaml.load(yaml.dump(prefixList)); // As if it was saved and loaded again
+};
 
-                const result = fs.readFileSync(outputFile, "utf8");
-                fs.unlinkSync(outputFile);
-                const original = fs.readFileSync(originalFile, "utf8");
-                const resultJson = yaml.load(result) || {};
-                const originalJson = yaml.load(original) || {};
+describe("Prefix List", () => {
+    it("generate file - default group - exclude 1 prefix", async () => {
+        const expected = readYaml("tests/generate_tests/prefixes.final.default.yml");
+        const result = await generate({exclude: ["2001:67c:2e8::/48"]});
 
-                expect(resultJson).to.contain.keys(Object.keys(originalJson));
-                expect(Object.keys(resultJson).length).to.equal(Object.keys(originalJson).length);
-
-                expect(resultJson).to.containSubset(originalJson);
-                done();
-            })
-            .catch(done);
+        expect(result).to.have.keys(Object.keys(expected));
+        expect(result).to.containSubset(expected);
     }).timeout(asyncTimeout);
 
-    it("generate file - specific group - no exclude", function (done) {
-        const asns = ["3333"];
-        const outputFile = "tests/generate_tests/prefixes.yml";
-        const originalFile = "tests/generate_tests/prefixes.final.group.yml";
+    it("generate file - specific group - no exclude", async () => {
+        const expected = readYaml("tests/generate_tests/prefixes.final.group.yml");
+        const result = await generate({group: "test"});
 
-        const inputParameters = {
-            asnList: asns,
-            outputFile,
-            exclude: [],
-            excludeDelegated: true,
-            prefixes: null,
-            monitoredASes: asns,
-            debug: false,
-            historical: true,
-            group: "test",
-            append: false,
-            logger: () => {}
-        };
-
-        generatePrefixes(inputParameters)
-            .then(content => {
-                fs.writeFileSync(outputFile, yaml.dump(content));
-            })
-            .then(() => {
-                const result = fs.readFileSync(outputFile, "utf8");
-                fs.unlinkSync(outputFile);
-                const original = fs.readFileSync(originalFile, "utf8");
-                const resultJson = yaml.load(result) || {};
-                const originalJson = yaml.load(original) || {};
-
-                expect(resultJson).to.contain.keys(Object.keys(originalJson));
-                expect(Object.keys(resultJson).length).to.equal(Object.keys(originalJson).length);
-
-                expect(resultJson).to.containSubset(originalJson);
-                done();
-            })
-            .catch(done);
+        expect(result).to.have.keys(Object.keys(expected));
+        expect(result).to.containSubset(expected);
     }).timeout(asyncTimeout);
 
-    it("generate file - append - no exclude", function (done) {
-        const asns = ["3333"];
-        const outputFile = "tests/generate_tests/prefixes.yml";
-        const initialFile = "tests/generate_tests/prefixes.initial.append.yml";
-        fs.copyFileSync(initialFile, outputFile);
-        const originalFile = "tests/generate_tests/prefixes.final.append.yml";
-
-        const inputParameters = {
-            asnList: asns,
-            outputFile,
-            exclude: [],
-            excludeDelegated: true,
-            prefixes: null,
-            monitoredASes: asns,
-            debug: false,
-            historical: true,
+    it("generate file - append - no exclude", async () => {
+        const expected = readYaml("tests/generate_tests/prefixes.final.append.yml");
+        const result = await generate({
             group: "test",
             append: true,
-            logger: () => {},
-            getCurrentPrefixesList: () => {
-                const content = yaml.load(fs.readFileSync(outputFile, "utf8"));
-                return Promise.resolve(content);
-            }
-        };
+            getCurrentPrefixesList: () => Promise.resolve(readYaml("tests/generate_tests/prefixes.initial.append.yml"))
+        });
 
-        generatePrefixes(inputParameters)
-            .then(content => {
-                fs.writeFileSync(outputFile, yaml.dump(content));
-            })
-            .then(() => {
-                const result = fs.readFileSync(outputFile, "utf8");
-                fs.unlinkSync(outputFile);
-                const original = fs.readFileSync(originalFile, "utf8");
-                const resultJson = yaml.load(result) || {};
-                const originalJson = yaml.load(original) || {};
-
-                expect(resultJson).to.contain.keys(Object.keys(originalJson));
-                expect(Object.keys(resultJson).length).to.equal(Object.keys(originalJson).length);
-
-                expect(resultJson).to.containSubset(originalJson);
-                done();
-            })
-            .catch(done);
+        expect(result).to.have.keys(Object.keys(expected));
+        expect(result).to.containSubset(expected);
     }).timeout(asyncTimeout);
 });

@@ -31,20 +31,22 @@
  */
 
 const chai = require("chai");
-const dgram = require("dgram");
-const fs = require("fs");
-const http = require("http");
+const dgram = require("node:dgram");
+const fs = require("node:fs");
+const http = require("node:http");
+const {setTimeout: sleep} = require("node:timers/promises");
+const batchPromises = require("batch-promises");
 const {WebSocketServer} = require("ws");
 const eventually = require("./helpers/eventually");
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/failures/";
 const asyncTimeout = 20000;
 
-global.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_DELAY_TEST = 200;
 
 const PubSub = require("../src/utils/pubSub").default;
 
-const getEnv = (config) => {
+const getEnv = config => {
     const errors = [];
 
     return {
@@ -70,19 +72,18 @@ const getEnv = (config) => {
     };
 };
 
-describe("Failures", function () {
-
-    it("the WebSocket server doesn't complete the handshake", async function () {
+describe("Failures", () => {
+    it("the WebSocket server doesn't complete the handshake", async () => {
         const WebSocket = require("../src/utils/WebSocket").default;
         const webSocketServer = new WebSocketServer({noServer: true});
         const server = http.createServer();
         let attempts = 0;
 
         server.on("upgrade", (request, socket, head) => {
-            attempts++;
-            if (attempts > 1) { // The first attempt doesn't receive any answer
-                webSocketServer.handleUpgrade(request, socket, head, () => {
-                });
+            attempts += 1;
+            if (attempts > 1) {
+                // The first attempt doesn't receive any answer
+                webSocketServer.handleUpgrade(request, socket, head, accepted => accepted.resume());
             }
         });
         await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -103,14 +104,15 @@ describe("Failures", function () {
 
         client.disconnect();
         server.close();
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 
-    it("the prefix list is not valid after a change", async function () {
+    it("the prefix list is not valid after a change", async () => {
         const InputYml = require("../src/inputs/inputYml").default;
 
         const writeList = (file, prefixes, asns) => {
-            const rules = prefixes.map(([prefix, asn]) => `${prefix}:\n  description: test\n  asn: ${asn}\n  ignoreMorespecifics: false\n`);
+            const rules = prefixes.map(
+                ([prefix, asn]) => `${prefix}:\n  description: test\n  asn: ${asn}\n  ignoreMorespecifics: false\n`
+            );
             const options = `options:\n  monitorASns:\n${asns.map(asn => `    ${asn}:\n      group: default\n`).join("")}`;
 
             fs.writeFileSync(volume + file, rules.join("") + options);
@@ -122,11 +124,16 @@ describe("Failures", function () {
         const env = getEnv({volume, monitoredPrefixesFiles: ["a.yml", "b.yml"]});
         const input = new InputYml(env);
         let changes = 0;
-        input.onChange(() => changes++);
+        input.onChange(() => {
+            changes += 1;
+        });
 
         const getState = () => ({
             asns: input.getMonitoredASns().map(i => i?.asn.getValue()),
-            prefixes: input.getMonitoredPrefixes().map(i => i?.prefix).sort(),
+            prefixes: input
+                .getMonitoredPrefixes()
+                .map(i => i?.prefix)
+                .sort(),
             matches: input.getMoreSpecificMatches("192.0.2.0/25").map(i => i.asn.getValue())
         });
         const initialState = {
@@ -140,17 +147,28 @@ describe("Failures", function () {
 
         const wrongLists = [
             {prefixes: [["192.0.2.0/24", "abc"]], asns: [64496], error: "Not valid AS number"},
-            {prefixes: [["192.0.2.0/24", 64498]], asns: [64498, 64497], error: "Duplicate entry for monitored AS 64497"},
-            {prefixes: [["192.0.2.0/24", 64498], ["198.51.100.0/24", 64498]], asns: [64498], error: "Duplicate entry for 198.51.100.0/24"}
+            {
+                prefixes: [["192.0.2.0/24", 64498]],
+                asns: [64498, 64497],
+                error: "Duplicate entry for monitored AS 64497"
+            },
+            {
+                prefixes: [
+                    ["192.0.2.0/24", 64498],
+                    ["198.51.100.0/24", 64498]
+                ],
+                asns: [64498],
+                error: "Duplicate entry for 198.51.100.0/24"
+            }
         ];
 
-        for (const {prefixes, asns, error} of wrongLists) {
+        await batchPromises(1, wrongLists, async ({prefixes, asns, error}) => {
             env.errors.length = 0;
             writeList("a.yml", prefixes, asns);
             await eventually(() => expect(env.errors).to.deep.equal([error]));
             expect(getState()).to.deep.equal(initialState); // The previous rules are still used
             expect(changes).to.equal(1);
-        }
+        });
 
         writeList("a.yml", [["192.0.2.0/24", 64498]], [64498]);
         await eventually(() => expect(changes).to.equal(2));
@@ -161,7 +179,14 @@ describe("Failures", function () {
         });
 
         // The other files are watched too
-        writeList("b.yml", [["198.51.100.0/24", 64497], ["203.0.113.0/24", 64497]], [64499]);
+        writeList(
+            "b.yml",
+            [
+                ["198.51.100.0/24", 64497],
+                ["203.0.113.0/24", 64497]
+            ],
+            [64499]
+        );
         await eventually(() => expect(changes).to.equal(3));
         expect(getState()).to.deep.equal({
             asns: [64498, 64499],
@@ -172,23 +197,84 @@ describe("Failures", function () {
         input.stopWatching();
         writeList("a.yml", [["192.0.2.0/24", 64496]], [64496]);
         writeList("b.yml", [["198.51.100.0/24", 64497]], [64497]);
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await sleep(1000);
         expect(changes).to.equal(3);
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
+
+    it("a neighbor is not written as a list", async () => {
+        const InputYml = require("../src/inputs/inputYml").default;
+        const getNeighbors = value => {
+            const input = new InputYml(getEnv({volume, monitoredPrefixesFiles: ["neighbors.yml"]}));
+            fs.writeFileSync(
+                `${volume}neighbors.yml`,
+                `options:\n  monitorASns:\n    64496:\n      group: default\n      upstreams: ${value}\n`
+            );
+
+            return input
+                .loadPrefixes()
+                .then(() => input.getMonitoredASns().map(({upstreams}) => upstreams?.numbers))
+                .finally(input.stopWatching);
+        };
+        fs.mkdirSync(volume, {recursive: true});
+
+        expect(await getNeighbors("[64497, 64498]")).to.deep.equal([[64497, 64498]]);
+        expect(await getNeighbors("64497")).to.deep.equal([[64497]]);
+        expect(await getNeighbors("'64497'")).to.deep.equal([[64497]]);
+
+        // There are no neighbors, so any neighbor triggers an alert
+        expect(await getNeighbors("")).to.deep.equal([undefined]);
+        expect(await getNeighbors("[]")).to.deep.equal([undefined]);
+
+        const input = new InputYml(getEnv({volume, monitoredPrefixesFiles: ["neighbors.yml"]}));
+        for (const upstreams of [true, false, {a: 1}, ["x"]]) {
+            expect(() => input.validate({options: {monitorASns: {64496: {group: "default", upstreams}}}})).to.throw(
+                "One of the upstream ASes provided for AS64496 is not valid"
+            );
+        }
+        await input.loadPrefixes();
+        input.stopWatching();
+    });
+
+    it("the path rules are not valid", () => {
+        const InputYml = require("../src/inputs/inputYml").default;
+        const validate = path => {
+            const env = getEnv({volume, monitoredPrefixesFiles: ["path.yml"]});
+            const input = new InputYml(env);
+            input.loadPrefixes = () => Promise.resolve(); // Only the validation is needed
+            input.validate({"192.0.2.0/24": {description: "test", asn: 64496, ignoreMorespecifics: false, path}});
+
+            return env.errors;
+        };
+        const rule = {match: ".*64496$", matchDescription: "test"};
+
+        for (const path of [undefined, null, [], rule, [rule, rule]]) {
+            expect(validate(path)).to.deep.equal([]);
+        }
+
+        expect(validate({...rule, match: "("})).to.deep.equal([
+            "Not valid Path regex ( in the path rules of: 192.0.2.0/24"
+        ]);
+
+        for (const path of [".*64496$", [".*64496$"], 24, true, [null], [[rule]]]) {
+            expect(() => validate(path)).to.throw("Not a valid path value for: 192.0.2.0/24");
+        }
+    });
 
     for (const [file, error] of [
-        ["reportEmail", "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."],
+        [
+            "reportEmail",
+            "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
+        ],
         ["reportWebex", "Webex is not enabled: no default group defined"],
         ["reportAlerta", "Alerta is not enabled: no default group defined"]
     ]) {
-        it(`${file} has no contacts`, function () {
+        it(`${file} has no contacts`, () => {
             const Consumer = require("../src/consumer").default;
             const Report = require("../src/reports/report").default;
             const received = [];
 
             class NextReport extends Report {
-                report = (channel, content) => received.push(content.message);
+                report = (_channel, content) => received.push(content.message);
             }
 
             const channels = ["hijack"];
@@ -208,7 +294,7 @@ describe("Failures", function () {
         });
     }
 
-    it("a monitor and a report cannot be created", async function () {
+    it("a monitor and a report cannot be created", () => {
         const Consumer = require("../src/consumer").default;
         const Monitor = require("../src/monitors/monitor").default;
         const MonitorVisibility = require("../src/monitors/monitorVisibility").default;
@@ -218,7 +304,7 @@ describe("Failures", function () {
 
         class NextMonitor extends Monitor {
             filter = () => true;
-            monitor = (message) => Promise.resolve(monitored.push(message));
+            monitor = message => Promise.resolve(monitored.push(message));
         }
 
         class WrongReport {
@@ -228,7 +314,7 @@ describe("Failures", function () {
         }
 
         class NextReport extends Report {
-            report = (channel, content) => received.push(content.message);
+            report = (_channel, content) => received.push(content.message);
         }
 
         const env = getEnv({
@@ -260,7 +346,7 @@ describe("Failures", function () {
         expect(env.errors.length).to.equal(2);
     });
 
-    it("reportSyslog has no default template", async function () {
+    it("reportSyslog has no default template", async () => {
         const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");
         const received = [];
@@ -269,12 +355,16 @@ describe("Failures", function () {
         await new Promise(resolve => server.bind(0, "127.0.0.1", resolve));
 
         const env = getEnv();
-        const report = new ReportSyslog(["hijack", "software-update"], {
-            host: "127.0.0.1",
-            port: server.address().port,
-            transport: "udp",
-            templates: {hijack: "hijack template: ${summary}"}
-        }, env);
+        const report = new ReportSyslog(
+            ["hijack", "software-update"],
+            {
+                host: "127.0.0.1",
+                port: server.address().port,
+                transport: "udp",
+                templates: {hijack: "hijack template"}
+            },
+            env
+        );
         const getContent = message => ({message, data: [{matchedRule: {}, matchedMessage: {}}]});
 
         env.pubSub.publish("software-update", getContent("new version"));
@@ -290,12 +380,11 @@ describe("Failures", function () {
 
         report.client.close();
         server.close();
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 
-    it("a report fails asynchronously", async function () {
+    it("a report fails asynchronously", async () => {
         const pubSub = new PubSub();
-        const log = console.log;
+        const {log} = console;
         const logged = [];
         console.log = message => logged.push(message);
 
@@ -303,7 +392,7 @@ describe("Failures", function () {
             // Without handling the error, the process would be stopped
             pubSub.subscribe("hijack", () => Promise.reject(new Error("asynchronous error")));
             pubSub.publish("hijack", {});
-            await new Promise(resolve => setTimeout(resolve, 50));
+            await sleep(50);
         } finally {
             console.log = log;
         }

@@ -33,42 +33,38 @@
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
 const express = require("express");
-const bodyParser = require("body-parser");
+const eventually = require("../helpers/eventually");
 const asyncTimeout = 120000;
 chai.use(chaiSubset);
-const assert = chai.assert;
+const {expect} = chai;
 
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
 
-describe("Reports 2", function () {
+describe("Reports 2", () => {
     const worker = require("../../index");
-    const pubSub = worker.pubSub;
+    const {pubSub} = worker;
 
-    it("reportHTTP", function (done) {
-        const server = express();
-        server.use(bodyParser.json());
-        let expectedData = [
+    it("reportHTTP", async () => {
+        const expectedData = [
+            "The prefix 193.0.0.0/21 (rpki valid not monitored AS) is announced by AS3333 instead of AS1234. Top 1 most used AS paths: [2,3,3333].",
             "The prefix 2a00:5884::/32 (alarig fix test) is announced by AS15563 instead of AS204092, and AS45. Top 1 most used AS paths: [2,3,15563].",
             "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562. Top 1 most used AS paths: [2,3,[15562,4]].",
             "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45. Top 1 most used AS paths: [2,3,208585]."
         ];
+        const received = [];
 
-        pubSub.publish("test-type", "hijack");
-        server.post("/test", function (req, res) {
-            const text = req.body.text;
-            if (expectedData.includes(text)) {
-                expectedData = expectedData.filter(i => i !== text);
-            } else {
-                assert.fail(text, "none", "The message is not expected");
-            }
-
-            if (expectedData.length === 0) {
-                done();
-            }
+        const server = express();
+        server.use(express.json());
+        server.post("/test", (req, res) => {
+            received.push(req.body.text);
             res.status(200).end();
         });
-        server.listen(8090);
+        await new Promise((resolve, reject) => {
+            server.listen(8090, error => (error ? reject(error) : resolve()));
+        });
+        pubSub.publish("test-type", "hijack");
 
+        await eventually(() => expect(received).to.have.members(expectedData));
     }).timeout(asyncTimeout);
 });

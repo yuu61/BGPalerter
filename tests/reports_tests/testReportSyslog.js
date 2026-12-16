@@ -33,49 +33,40 @@
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
 const Syslogd = require("syslogd");
-const os = require("os");
-const expect = chai.expect;
+const os = require("node:os");
+const eventually = require("../helpers/eventually");
+const {expect} = chai;
 const asyncTimeout = 20000;
 chai.use(chaiSubset);
 
-global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-global.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
 
-describe("Reports 1", function () {
+describe("Reports 1", () => {
     const worker = require("../../index");
-    const pubSub = worker.pubSub;
+    const {pubSub} = worker;
 
-    it("syslog", function (done) {
-        let doneCalled = false;
-
-        let expectedData = [
-            "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn.",
+    it("syslog", async () => {
+        const expectedData = [
             "The prefix 165.254.225.0/24 (description 1) has been withdrawn.",
-            "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn."
+            "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn.",
+            "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn."
         ];
+        const received = [];
 
-        Syslogd(function (info) {
-            if (!doneCalled) {
-                expect(info.hostname).to.equals(os.hostname());
-                expect(info.address).to.equals("127.0.0.1");
-                const object = expectedData.filter(i => info.msg.startsWith(i))[0];
-                expectedData = expectedData.filter(i => i !== object);
-
-                if (object) {
-                    if (expectedData.length === 0) {
-                        done();
-                        doneCalled = true;
-                    }
-                }
-            }
-        })
-            .listen(1516, function (error) {
-                if (error) {
-                    console.log(error);
-                }
-            });
-
+        await new Promise((resolve, reject) => {
+            Syslogd(info => received.push(info)).listen(1516, error => (error ? reject(error) : resolve()));
+        });
         pubSub.publish("test-type", "visibility");
-    }).timeout(asyncTimeout);
 
+        await eventually(() => {
+            const missing = expectedData.filter(i => !received.some(({msg}) => msg.startsWith(i)));
+            expect(missing).to.deep.equal([]);
+        });
+
+        for (const {hostname, address} of received) {
+            expect(hostname).to.equals(os.hostname());
+            expect(address).to.equals("127.0.0.1");
+        }
+    }).timeout(asyncTimeout);
 });

@@ -36,6 +36,7 @@ import type {AlertGroup, Env} from "../types";
 
 export interface ReportAlertaParams extends ReportParams {
     urls?: Record<string, string>;
+    userGroups?: Record<string, string>;
     key?: string;
     token?: string;
     severity?: Record<string, string>;
@@ -44,10 +45,9 @@ export interface ReportAlertaParams extends ReportParams {
 }
 
 export default class ReportAlerta extends Report {
-
     declare params: ReportAlertaParams;
     declare environment: string;
-    declare headers: { Authorization?: string };
+    declare headers: {Authorization?: string};
 
     constructor(channels: string[], params: ReportAlertaParams, env: Env) {
         super(channels, params, env);
@@ -64,30 +64,28 @@ export default class ReportAlerta extends Report {
 
         this.headers = {};
         if (this.params.key) {
-            this.headers.Authorization = "Key " + this.params.key;
+            this.headers.Authorization = `Key ${this.params.key}`;
         }
         if (this.params.token) {
-            this.headers.Authorization = "Bearer " + this.params.token;
+            this.headers.Authorization = `Bearer ${this.params.token}`;
         }
-
     }
 
     _createAlertaAlert = (url: string, channel: string, content: AlertGroup) => {
-
-        const severity = (this.params && this.params.severity && this.params.severity[channel])
-            ? this.params.severity[channel]
-            : "informational"; // informational level
+        const severity = this.params.severity?.[channel] || "informational"; // informational level
         const context = this.getContext(channel, content);
 
         if (this.params.resource_templates) {
-            throw new Error("The resource_templates parameter has been deprecated in favour of resourceTemplates. Please update your config.yml file accordingly.");
+            throw new Error(
+                "The resource_templates parameter has been deprecated in favour of resourceTemplates. Please update your config.yml file accordingly."
+            );
         }
 
         // @ts-expect-error without a default template, the alerts of the channels not configured are lost with a TypeError
         const resource: string = this.params.resourceTemplates[channel] || this.params.resourceTemplates["default"];
 
         this.axios({
-            url: url + "/alert",
+            url: `${url}/alert`,
             method: "POST",
             headers: this.headers,
             responseType: "json",
@@ -97,19 +95,18 @@ export default class ReportAlerta extends Report {
                 text: content.message,
                 service: ["BGPalerter"],
                 attributes: context,
-                severity: severity,
+                severity,
                 environment: this.environment
             }
-        })
-            .catch((error) => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        }).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
-    override getUserGroup = (group: string | string[]): string => {
+    override getUserGroup = (group: string | string[]): string | undefined => {
         const groups = this.params.urls || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
@@ -117,11 +114,7 @@ export default class ReportAlerta extends Report {
 
     override report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
-            let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
-
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
-
-            for (let group of groups) {
+            for (const group of this._getGroups(content)) {
                 const url = this.getUserGroup(group);
                 if (url) {
                     this._createAlertaAlert(url, channel, content);

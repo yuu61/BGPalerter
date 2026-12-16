@@ -32,6 +32,7 @@
 
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
+const {expect} = chai;
 const asyncTimeout = 60000;
 chai.use(chaiSubset);
 
@@ -41,35 +42,30 @@ const kafka = new Kafka({
     brokers: ["localhost:9092"]
 });
 
-global.EXTERNAL_CONFIG_FILE = "tests/kafka_tests/config.kafka.test.yml";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/kafka_tests/config.kafka.test.yml";
 
-describe("Reports 1", function () {
+describe("Reports 1", () => {
     const worker = require("../../index");
-    const pubSub = worker.pubSub;
+    const {pubSub} = worker;
 
-    it("kafka", function (done) {
-        let doneCalled = false;
+    it("kafka", async () => {
         const consumer = kafka.consumer({groupId: "bgpalerter"});
-        consumer.connect();
-        consumer
-            .subscribe({topic: "bgpalerter", fromBeginning: true})
-            .then(() => {
+        await consumer.connect();
+        await consumer.subscribe({topic: "bgpalerter", fromBeginning: true});
+        pubSub.publish("test-type", "visibility");
 
-                pubSub.publish("test-type", "visibility");
-                consumer.run({
-                    eachMessage: ({topic, partition, message}) => {
-                        if (!doneCalled) {
-                            done();
-                            doneCalled = true;
-                        }
+        const message = await new Promise((resolve, reject) => {
+            consumer
+                .run({
+                    eachMessage: received => {
+                        resolve(received.message);
                         return Promise.resolve();
                     }
-                });
-            })
-            .catch(error => {
-                console.log(error);
-            });
+                })
+                .catch(reject);
+        });
 
+        expect(JSON.parse(message.value)).to.contain.keys(["id", "message", "data"]);
+        await consumer.disconnect();
     }).timeout(asyncTimeout);
-
 });

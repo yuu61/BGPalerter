@@ -11,9 +11,7 @@ import type Monitor from "./monitors/monitor";
 import type Report from "./reports/report";
 import type Config from "./config/config";
 
-
 export type NonEmptyArray<T> = [T, ...T[]];
-
 
 // Logging
 
@@ -25,9 +23,8 @@ export interface LogEntry {
 }
 
 export interface Logger {
-    log(entry: LogEntry): void;
+    log: (entry: LogEntry) => void;
 }
-
 
 // Messages, produced by the transform method of the connectors
 
@@ -65,7 +62,6 @@ export type BgpMessage = Announcement | Withdrawal;
 
 export type Message = BgpMessage | SoftwareUpdate;
 
-
 // Monitored resources
 
 export interface PathRule {
@@ -95,7 +91,6 @@ export interface MonitoredAS {
     downstreams?: AS | null;
 }
 
-
 // The content of prefixes.yml
 
 export interface PrefixRule {
@@ -112,8 +107,8 @@ export interface PrefixRule {
 
 export interface ASRule {
     group?: string | string[];
-    upstreams?: number[] | null;
-    downstreams?: number[] | null;
+    upstreams?: number | string | (number | string)[] | null;
+    downstreams?: number | string | (number | string)[] | null;
 }
 
 export interface PrefixListOptions {
@@ -121,7 +116,7 @@ export interface PrefixListOptions {
     generate?: GeneratePrefixesParameters;
 }
 
-export type PrefixList = Record<string, PrefixRule> & { options?: PrefixListOptions };
+export type PrefixList = Record<string, PrefixRule> & {options?: PrefixListOptions};
 
 export interface GeneratePrefixesParameters {
     asnList?: string[] | null;
@@ -140,7 +135,6 @@ export interface GeneratePrefixesParameters {
     downstreams?: boolean;
 }
 
-
 // Alerts
 
 // The rule triggering an alert: a monitored prefix, a monitored AS, or just a user group
@@ -152,7 +146,7 @@ export interface MatchedRule {
     path?: PathRule | PathRule[];
 }
 
-export interface Alert<M = any, E = any> {
+export interface Alert<M = unknown, E = unknown> {
     timestamp: number;
     affected: string | number;
     matchedRule: MatchedRule;
@@ -173,10 +167,9 @@ export interface AlertGroup {
     hash?: string;
 }
 
-
 // Configuration
 
-export type ModuleParams = Record<string, any>;
+export type ModuleParams = Record<string, unknown>;
 
 export interface ModuleDefinition {
     file: string;
@@ -249,7 +242,7 @@ export interface UserConfig {
     monitors: MonitorDefinition[];
     reports: ReportDefinition[];
     processMonitors?: ModuleDefinition[];
-    monitoredPrefixesFiles: string[];
+    monitoredPrefixesFiles?: string[];
     groupsFile?: string;
     notificationIntervalSeconds: number;
     alertOnlyOnce?: boolean;
@@ -277,7 +270,6 @@ export interface LoadedConfig extends Omit<UserConfig, "connectors" | "monitors"
     volume: string; // Empty if not configured
 }
 
-
 // Environment, shared by all the components
 
 export interface Env {
@@ -292,18 +284,17 @@ export interface Env {
     agent?: unknown;
 }
 
-
 // Constructors of the pluggable components
 
 export interface ConnectorConstructor {
-    new(name: string, params: any, env: Env): Connector;
+    new (name: string, params: never, env: Env): Connector; // Each connector declares its own params
 
-    transform(message: any): Message[] | undefined;
+    transform: (message: never) => Message[] | undefined;
 }
 
-export type MonitorConstructor = new (name: string, channel: string, params: any, env: Env, input: Input) => Monitor<any, any>;
+export type MonitorConstructor = new (name: string, channel: string, params: never, env: Env, input: Input) => Monitor;
 
-export type ReportConstructor = new (channels: string[], params: any, env: Env) => Report;
+export type ReportConstructor = new (channels: string[], params: never, env: Env) => Report;
 
 export type ConfigConnectorConstructor = new () => Pick<Config, "retrieve">;
 

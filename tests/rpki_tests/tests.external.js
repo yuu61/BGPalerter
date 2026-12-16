@@ -32,83 +32,46 @@
 
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
-const fs = require("fs");
-const expect = chai.expect;
+const fs = require("node:fs");
+const {expect} = chai;
 const asyncTimeout = 200000;
-const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 chai.use(chaiSubset);
 
-global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
-global.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
+globalThis.EXTERNAL_DELAY_TEST = 200;
 
 fs.copyFileSync("tests/rpki_tests/vrp.wrong.json", "tests/rpki_tests/vrp.json");
 
 const worker = require("../../index");
-const pubSub = worker.pubSub;
+const {pubSub} = worker;
 const {rpki} = require("../../src/env");
 const eventually = require("../helpers/eventually");
+const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 
-describe("RPKI monitoring external", function () {
-
-    it("external connector", function (done) {
-
+describe("RPKI monitoring external", () => {
+    it("external connector", async () => {
         const expectedData = {
-
             "a82_112_100_0_24-2914-false": {
                 id: "a82_112_100_0_24-2914-false",
                 origin: "roa-monitor",
                 affected: "82.112.100.0/24",
-                message: "The route 82.112.100.0/24 announced by AS2914 is not RPKI valid. Valid ROAs: 82.112.100.0/24|AS1234|maxLength:24"
+                message:
+                    "The route 82.112.100.0/24 announced by AS2914 is not RPKI valid. Valid ROAs: 82.112.100.0/24|AS1234|maxLength:24"
             }
         };
-
-        let rpkiTestCompletedExternal = false;
-        let started = false;
-
-        pubSub.subscribe("roa", function (message, type) {
-            try {
-                if (started && !rpkiTestCompletedExternal) {
-                    message = JSON.parse(JSON.stringify(message));
-                    const id = message.id;
-
-                    expect(Object.keys(expectedData).includes(id)).to.equal(true);
-                    expect(expectedData[id] != null).to.equal(true);
-
-                    expect(message).to
-                        .containSubset(expectedData[id]);
-
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
-
-                    delete expectedData[id];
-                    if (Object.keys(expectedData).length === 0) {
-                        setTimeout(() => {
-                            rpkiTestCompletedExternal = true;
-                            fs.unlinkSync("tests/rpki_tests/vrp.json");
-                            done();
-                        }, unexpectedAlertsWait);
-                    }
-                }
-            } catch (error) {
-                rpkiTestCompletedExternal = true;
-                done(error);
-            }
-        });
 
         //Test rpki watch file reloading
         fs.copyFileSync("tests/rpki_tests/vrp.correct.json", "tests/rpki_tests/vrp.json");
 
         const correctVrps = JSON.parse(fs.readFileSync("tests/rpki_tests/vrp.correct.json", "utf8"));
+        await eventually(() => expect(rpki.getVRPs().length).to.equal(correctVrps.length)); // Wait that the watcher realizes the file changed
 
-        eventually(() => expect(rpki.getVRPs().length).to.equal(correctVrps.length)) // Wait that the watcher realizes the file changed
-            .then(() => {
-                pubSub.publish("test-type", "rpki");
-                started = true;
-            })
-            .catch(done);
+        const alerts = collectAlerts(pubSub, "roa");
+        pubSub.publish("test-type", "rpki");
 
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
+        fs.unlinkSync("tests/rpki_tests/vrp.json");
     }).timeout(asyncTimeout);
 });

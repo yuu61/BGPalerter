@@ -8,7 +8,7 @@ declare module "batch-promises" {
 
 declare module "brembo" {
     // Values are serialized with toString(), null and undefined are skipped
-    type Value = { toString(): string } | null | undefined;
+    type Value = {toString: () => string} | null | undefined;
 
     interface BuildOptions {
         path?: string | Value[];
@@ -28,8 +28,8 @@ declare module "brembo" {
     }
 
     const brembo: {
-        build(base: string, options: BuildOptions): string;
-        parse(url: string): ParsedUrl;
+        build: (base: string, options: BuildOptions) => string;
+        parse: (url: string) => ParsedUrl;
     };
     export = brembo;
 }
@@ -46,7 +46,7 @@ declare module "fast-file-logger" {
         useUTC?: boolean;
         label?: string;
         levels?: string[];
-        format?: (item: { data: T, timestamp: string }) => string;
+        format?: (item: {data: T; timestamp: string}) => string;
     }
 
     export default class FileLogger<T = unknown> {
@@ -59,16 +59,16 @@ declare module "ip-sub" {
     type AddressFamily = 4 | 6;
 
     const ipUtils: {
-        isValidPrefix(prefix: string): boolean;
-        isValidIP(ip: string): boolean;
-        getAddressFamily(ipOrPrefix: string): AddressFamily;
-        applyNetmask(prefix: string, af?: AddressFamily): string; // Binary representation
-        isSubnet(prefixContainer: string, prefixContained: string): boolean;
-        isSubnetBinary(prefixContainer: string, prefixContained: string): boolean;
-        isEqualPrefix(prefix1: string, prefix2: string): boolean;
-        _isEqualPrefix(prefix1: string, prefix2: string, af?: AddressFamily): boolean;
-        sortByPrefixLength(a: string, b: string): number;
-        toPrefix(ipOrPrefix: string): string;
+        isValidPrefix: (prefix: string) => boolean;
+        isValidIP: (ip: string) => boolean;
+        getAddressFamily: (ipOrPrefix: string) => AddressFamily;
+        applyNetmask: (prefix: string, af?: AddressFamily) => string; // Binary representation
+        isSubnet: (prefixContainer: string, prefixContained: string) => boolean;
+        isSubnetBinary: (prefixContainer: string, prefixContained: string) => boolean;
+        isEqualPrefix: (prefix1: string, prefix2: string) => boolean;
+        _isEqualPrefix: (prefix1: string, prefix2: string, af?: AddressFamily) => boolean;
+        sortByPrefixLength: (a: string, b: string) => number;
+        toPrefix: (ipOrPrefix: string) => string;
     };
     export = ipUtils;
 }
@@ -126,7 +126,7 @@ declare module "rpki-validator" {
             defaultRpkiApi?: string | null;
             advancedStatsRefreshRateMinutes?: number;
             url?: string;
-            axios?: (params: Options) => Promise<Response<any>>;
+            axios?: (params: Options) => Promise<Response<unknown>>;
         }
     }
 
@@ -144,13 +144,17 @@ declare module "rpki-validator" {
         empty(): void;
         toArray(): RpkiValidator.Vrp[];
         getMetadata(): RpkiValidator.Metadata;
-        getExpiringElements(vrp: RpkiValidator.Vrp, expires: number, now: number): Promise<RpkiValidator.ExpiringElement[]>;
+        getExpiringElements(
+            vrp: RpkiValidator.Vrp,
+            expires: number,
+            now: number
+        ): Promise<RpkiValidator.ExpiringElement[]>;
     }
     export = RpkiValidator;
 }
 
 declare module "syslog-client" {
-    import type {EventEmitter} from "events";
+    import type {EventEmitter} from "node:events";
 
     namespace syslog {
         interface ClientOptions {
@@ -160,14 +164,14 @@ declare module "syslog-client" {
         }
 
         interface Client extends EventEmitter {
-            log(message: string, options: object, callback: (error?: Error) => void): void;
-            close(): void;
+            log: (message: string, options: object, callback: (error?: Error) => void) => void;
+            close: () => void;
         }
     }
 
     const syslog: {
-        Transport: { Tcp: number, Udp: number };
-        createClient(target: string, options: syslog.ClientOptions): syslog.Client;
+        Transport: {Tcp: number; Udp: number};
+        createClient: (target: string, options: syslog.ClientOptions) => syslog.Client;
     };
     export = syslog;
 }

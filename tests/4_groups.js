@@ -31,10 +31,10 @@
  */
 
 const chai = require("chai");
-const fs = require("fs");
+const fs = require("node:fs");
 const chaiSubset = require("chai-subset");
 chai.use(chaiSubset);
-const expect = chai.expect;
+const {expect} = chai;
 const volume = "volumetests/";
 const asyncTimeout = 20000;
 const eventually = require("./helpers/eventually");
@@ -43,43 +43,32 @@ const eventually = require("./helpers/eventually");
 if (!fs.existsSync(volume)) {
     fs.mkdirSync(volume, {recursive: true});
 }
-fs.copyFileSync("tests/config.test.yml", volume + "config.test.yml");
-fs.copyFileSync("tests/prefixes.test.yml", volume + "prefixes.test.yml");
-fs.copyFileSync("tests/groups.test.yml", volume + "groups.test.yml");
+fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
 
-global.EXTERNAL_DELAY_TEST = 200;
-global.EXTERNAL_CONFIG_FILE = volume + "config.test.yml";
+globalThis.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
 const worker = require("../index");
 
-describe("External groups file", function () {
-
-    it("load groups", function () {
-        const config = worker.config;
+describe("External groups file", () => {
+    it("load groups", () => {
+        const {config} = worker;
         expect(config.groupsFile).to.equal("groups.test.yml");
-        expect(config.reports[0].params.userGroups).to
-            .containSubset({
-                test: [
-                    "filename"
-                ]
-            });
-    })
-        .timeout(asyncTimeout);
+        expect(config.reports[0].params.userGroups).to.containSubset({
+            test: ["filename"]
+        });
+    }).timeout(asyncTimeout);
 
-    it("watch groups", function () {
-
+    it("watch groups", () => {
         fs.copyFileSync("tests/groups.test.after.yml", "volumetests/groups.test.yml");
 
         return eventually(() => {
-            const config = worker.config;
-            expect(config.reports[0].params.userGroups).to
-                .containSubset({
-                    test: [
-                        "filename-after"
-                    ]
-                });
+            const {config} = worker;
+            expect(config.reports[0].params.userGroups).to.containSubset({
+                test: ["filename-after"]
+            });
         });
-
-    })
-        .timeout(asyncTimeout);
+    }).timeout(asyncTimeout);
 });

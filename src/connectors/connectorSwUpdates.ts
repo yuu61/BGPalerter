@@ -37,28 +37,21 @@ import type Input from "../inputs/input";
 import type {Env, SoftwareUpdate} from "../types";
 
 export default class ConnectorSwUpdates extends Connector {
-
     constructor(name: string, params: ConnectorParams, env: Env) {
         super(name, params, env);
     }
 
-    static override transform = (message: SoftwareUpdate) => {
-        return [message];
-    };
+    static override transform = (message: SoftwareUpdate) => [message];
 
-    override connect = () =>
-        new Promise((resolve, reject) => {
-            resolve(true);
-        });
+    override connect = () => Promise.resolve(true);
 
-    _checkForUpdates = () => {
-        return this.axios({
+    _checkForUpdates = () =>
+        this.axios<{version?: string}>({
             responseType: "json",
             url: "https://raw.githubusercontent.com/nttgin/BGPalerter/main/package.json"
         })
             .then(data => {
-
-                if (data && data.data && data.data.version && semver.gt(data.data.version, this.version)) {
+                if (data?.data?.version && semver.gt(data.data.version, this.version)) {
                     this._message({
                         type: "software-update",
                         currentVersion: this.version,
@@ -73,14 +66,13 @@ export default class ConnectorSwUpdates extends Connector {
                     message: "It was not possible to check for software updates"
                 });
             });
-    };
 
-    override subscribe = (input: Input) =>
-        new Promise((resolve, reject) => {
-            if (this.config.checkForUpdatesAtBoot) {
-                setTimeout(this._checkForUpdates, global.EXTERNAL_DELAY_TEST || 20000); // Check after 20 seconds from boot
-            }
-            setInterval(this._checkForUpdates, 1000 * 3600 * 24 * 5); // Check every 5 days
-            resolve(true);
-        });
-};
+    override subscribe = (_input: Input) => {
+        if (this.config.checkForUpdatesAtBoot) {
+            setTimeout(this._checkForUpdates, globalThis.EXTERNAL_DELAY_TEST || 20000); // Check after 20 seconds from boot
+        }
+        setInterval(this._checkForUpdates, 1000 * 3600 * 24 * 5); // Check every 5 days
+
+        return Promise.resolve(true);
+    };
+}

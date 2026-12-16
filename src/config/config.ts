@@ -6,7 +6,7 @@ export default class Config {
 
     declare default: UserConfig;
 
-    constructor(params?: unknown) {
+    constructor(_params?: unknown) {
         this.default = {
             configVersion: Config.configVersion,
             environment: "production",
@@ -156,15 +156,14 @@ export default class Config {
             fadeOffSeconds: 360,
             checkFadeOffGroupsSeconds: 30
         };
-    };
+    }
 
     downloadDefault = () => {
-        return axios<any>({
+        return axios<string>({
             url: "https://raw.githubusercontent.com/nttgin/BGPalerter/main/config.yml.example",
             method: "GET",
             responseType: "blob" // important
-        })
-            .then(response => response.data);
+        }).then(response => response.data);
     };
 
     retrieve = (): UserConfig => {
@@ -174,5 +173,4 @@ export default class Config {
     save: (config: UserConfig) => void = () => {
         throw new Error("The method save must be implemented in the config connector");
     };
-
 }

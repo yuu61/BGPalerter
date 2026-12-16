@@ -31,6 +31,7 @@
  */
 
 import Monitor from "./monitor";
+import {compileRegex, toPathRules} from "../utils/helpers";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
 import type {Alert, Announcement, Env, Message, MonitoredPrefix, NonEmptyArray, PathRule} from "../types";
@@ -41,29 +42,25 @@ interface PathExtra {
 }
 
 export default class MonitorPath extends Monitor<Announcement, PathExtra> {
-
     declare thresholdMinPeers: number;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 1;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 1;
         this.updateMonitoredResources();
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement";
-    };
+    override filter = (message: Message): message is Announcement => message.type === "announcement";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, PathExtra>>) => {
-        alerts = alerts.filter(i => i.matchedRule && i.matchedRule.path) as typeof alerts; // All the alerts have a path, see monitor()
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const lengthViolation = (alerts.some(i => i.extra.lengthViolation)) ? "(including length violation) " : "";
+            const lengthViolation = alerts.some(i => i.extra.lengthViolation) ? "(including length violation) " : "";
             return `Matched ${alerts[0].extra.matchDescription} on prefix ${alerts[0].matchedMessage.prefix} ${lengthViolation}${alerts.length} times`;
         }
 
@@ -71,63 +68,41 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
     };
 
     pathRuleCheck = (pathRule: PathRule, index: number, message: Announcement, matchedRule: MonitoredPrefix) => {
-        const messagePrefix = message.prefix;
-        const pathString = message.path.getValues().join(",");
+        const pathValues = message.path.getValues();
+        const pathString = pathValues.join(",");
 
-        let expMatch = true;
-        let expNotMatch = true;
-        let correctLength = true;
-
-        if (pathRule.match) {
-            expMatch = (new RegExp(pathRule.match)).test(pathString);
-            if (!expMatch) {
-                return;
-            }
+        if (pathRule.match && !compileRegex(pathRule.match).test(pathString)) {
+            return;
         }
 
-        if (pathRule.notMatch) {
-            expNotMatch = !(new RegExp(pathRule.notMatch)).test(pathString);
-            if (!expNotMatch) {
-                return;
-            }
+        if (pathRule.notMatch && compileRegex(pathRule.notMatch).test(pathString)) {
+            return;
         }
 
-        if (pathRule.maxLength && message.path.getValues().length > pathRule.maxLength) {
-            correctLength = false;
-        }
+        const tooLong = Boolean(pathRule.maxLength && pathValues.length > pathRule.maxLength);
+        const tooShort = Boolean(pathRule.minLength && pathValues.length < pathRule.minLength);
+        const lengthViolation = tooLong || tooShort;
 
-        if (pathRule.minLength && message.path.getValues().length < pathRule.minLength) {
-            correctLength = false;
-        }
-
-        if (expMatch && expNotMatch &&
-            ((!pathRule.maxLength && !pathRule.maxLength) || !correctLength)) {
-
-            this.publishAlert(`${messagePrefix}-${index}`,
-                matchedRule.prefix,
-                matchedRule,
-                message,
-                {
-                    lengthViolation: !correctLength,
-                    matchDescription: pathRule.matchDescription
-                });
+        if (!pathRule.maxLength || lengthViolation) {
+            this.publishAlert(`${message.prefix}-${index}`, matchedRule.prefix, matchedRule, message, {
+                lengthViolation,
+                matchDescription: pathRule.matchDescription
+            });
         }
     };
 
     override monitor = (message: Announcement) => {
-
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
-        for (let matchedRule of matchedRules) {
+        for (const matchedRule of matchedRules) {
             if (!matchedRule.ignore && matchedRule.path) {
-                const pathRules = ((matchedRule.path as PathRule[]).length) ? matchedRule.path as PathRule[] : [matchedRule.path as PathRule];
-
-                pathRules.map((pathRule, position) => this.pathRuleCheck(pathRule, position, message, matchedRule));
+                for (const [index, pathRule] of toPathRules(matchedRule.path).entries()) {
+                    this.pathRuleCheck(pathRule, index, message, matchedRule);
+                }
             }
         }
 
         return Promise.resolve(true);
     };
-
 }

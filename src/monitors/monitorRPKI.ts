@@ -37,12 +37,6 @@ import type Input from "../inputs/input";
 import type {RpkiResult} from "../utils/rpkiUtils";
 import type {Alert, Announcement, Env, MatchedRule, Message, NonEmptyArray} from "../types";
 
-export interface MonitorRPKIParams extends MonitorParams {
-    checkUncovered?: boolean;
-    checkDisappearing?: boolean;
-    cacheValidPrefixesSeconds?: number;
-}
-
 interface RpkiExtra {
     rpkiMetadata: Metadata;
     covering: Vrp[] | null;
@@ -51,13 +45,18 @@ interface RpkiExtra {
     roaDisappeared?: boolean;
 }
 
-export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
+export interface MonitorRPKIParams extends MonitorParams {
+    checkUncovered?: boolean;
+    checkDisappearing?: boolean;
+    cacheValidPrefixesSeconds?: number;
+}
 
+export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
     declare params: MonitorRPKIParams;
     declare thresholdMinPeers: number;
     declare cacheValidPrefixesMs: number;
     declare seenRpkiValidAnnouncementsKey: string;
-    declare seenRpkiValidAnnouncements: Record<string, { date: number, rpkiValid: boolean }>;
+    declare seenRpkiValidAnnouncements: Record<string, {date: number; rpkiValid: boolean}>;
     declare seenRpkiValidAnnouncementsTimer?: NodeJS.Timeout;
     declare queue: unknown[];
 
@@ -70,14 +69,14 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             this.updateMonitoredResources();
         });
 
-        this.thresholdMinPeers = params?.thresholdMinPeers ?? 1;
+        this.thresholdMinPeers = this.params.thresholdMinPeers ?? 1;
         this.seenRpkiValidAnnouncementsKey = "seen-rpki-valid-announcements";
         this.seenRpkiValidAnnouncements = {};
 
         this.storage // Reload the previously discovered ROAs (needed to alert in case of disappearing ROAs)
-            .get(this.seenRpkiValidAnnouncementsKey)
+            .get<typeof this.seenRpkiValidAnnouncements>(this.seenRpkiValidAnnouncementsKey)
             .then(prefixes => {
-                this.seenRpkiValidAnnouncements = (prefixes) ? prefixes : {};
+                this.seenRpkiValidAnnouncements = prefixes || {};
             })
             .catch(error => {
                 this.logger.log({
@@ -87,109 +86,102 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             });
 
         this.queue = [];
-    };
+    }
 
     override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredASns();
     };
 
-    override filter = (message: Message): message is Announcement => {
-        return message.type === "announcement";
-    };
+    override filter = (message: Message): message is Announcement => message.type === "announcement";
 
     override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, RpkiExtra>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
-            const firstAlert = alerts[0];
-            const message = firstAlert.matchedMessage;
-            const extra = firstAlert.extra;
-            const covering = (extra.covering && extra.covering.length) ? extra.covering.map(i => `${i.prefix}|AS${i.asn}|maxLength:${i.maxLength}`).join(", ") : false;
-            const coveringString = (covering) ? `. Valid ROAs: ${covering}` : "";
+            const {matchedMessage: message, extra} = alerts[0];
 
             if (extra.roaDisappeared && this.params.checkDisappearing) {
                 return `The route ${message.prefix} announced by ${message.originAS} is no longer covered by a ROA`;
-            } else if (extra.valid === null && this.params.checkUncovered) {
+            }
+            if (extra.valid === null && this.params.checkUncovered) {
                 return `The route ${message.prefix} announced by ${message.originAS} is not covered by a ROA`;
-            } else if (extra.valid === false) {
+            }
+            if (extra.valid === false) {
+                const covering = (extra.covering || []).map(i => `${i.prefix}|AS${i.asn}|maxLength:${i.maxLength}`);
+                const coveringString = covering.length > 0 ? `. Valid ROAs: ${covering.join(", ")}` : "";
+
                 return `The route ${message.prefix} announced by ${message.originAS} is not RPKI valid${coveringString}`;
             }
         }
 
-        return undefined;
+        return false;
+    };
+
+    _storeValidAnnouncements = () => {
+        const now = Date.now();
+
+        // Delete old cache items
+        for (const [key, {date}] of Object.entries(this.seenRpkiValidAnnouncements)) {
+            if (date + this.cacheValidPrefixesMs < now) {
+                delete this.seenRpkiValidAnnouncements[key];
+            }
+        }
+        this.storage.set(this.seenRpkiValidAnnouncementsKey, this.seenRpkiValidAnnouncements).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
+            });
+        });
+    };
+
+    _isRecentlySeenValid = (cacheKey: string): boolean => {
+        const cache = this.seenRpkiValidAnnouncements[cacheKey];
+
+        return Boolean(cache?.rpkiValid && cache.date + this.cacheValidPrefixesMs >= Date.now());
     };
 
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
-        const prefix = result.prefix;
-        const origin = result.origin.getValue();
-        if (result && !this.rpki.getStatus().stale) {
+        const {prefix, origin, valid} = result;
+        if (this.rpki.getStatus().stale) {
+            return;
+        }
 
-            const rpkiMetadata = this.rpki.getMetadata();
+        const rpkiMetadata = this.rpki.getMetadata();
+        const cacheKey = `a${[prefix, origin.getValue()].join("-").replace(/[./:]/gu, "_")}`;
+        const key = `${cacheKey}-${valid}`;
 
-            const cacheKey = "a" + [prefix, origin]
-                .join("-")
-                .replace(/\./g, "_")
-                .replace(/\:/g, "_")
-                .replace(/\//g, "_");
+        if (valid) {
+            // Refresh dictionary
+            this.seenRpkiValidAnnouncements[cacheKey] = {
+                date: Date.now(),
+                rpkiValid: true
+            };
 
-            const key = `${cacheKey}-${result.valid}`;
-
-            if (result.valid === null) {
-
-                const cache = this.seenRpkiValidAnnouncements[cacheKey];
-                if (cache && cache.rpkiValid && (cache.date + this.cacheValidPrefixesMs) >= new Date().getTime()) { // valid cache
-                    this.publishAlert(key,
-                        prefix,
-                        matchedRule,
-                        message,
-                        {rpkiMetadata, covering: null, valid: null, roaDisappeared: true, subType: "rpki-disappear"});
-                } else if (this.params.checkUncovered) {
-                    this.publishAlert(key,
-                        prefix,
-                        matchedRule,
-                        message,
-                        {rpkiMetadata, covering: null, valid: null, subType: "rpki-unknown"});
-                }
-            } else if (result.valid === false) {
-                this.publishAlert(key,
-                    prefix,
-                    matchedRule,
-                    message,
-                    {rpkiMetadata, covering: result.covering, valid: false, subType: "rpki-invalid"});
-
-            } else if (result.valid) {
-
-                // Refresh dictionary
-                this.seenRpkiValidAnnouncements[cacheKey] = {
-                    date: new Date().getTime(),
-                    rpkiValid: true
-                };
-
-                if (this.seenRpkiValidAnnouncementsTimer) {
-                    clearTimeout(this.seenRpkiValidAnnouncementsTimer);
-                }
-
-                // Store dictionary
-                this.seenRpkiValidAnnouncementsTimer = setTimeout(() => {
-                    const now = new Date().getTime();
-
-                    // Delete old cache items
-                    for (let roa of Object.keys(this.seenRpkiValidAnnouncements)) {
-                        if (this.seenRpkiValidAnnouncements[roa]!.date + this.cacheValidPrefixesMs < now) {
-                            delete this.seenRpkiValidAnnouncements[roa];
-                        }
-                    }
-                    this.storage
-                        .set(this.seenRpkiValidAnnouncementsKey, this.seenRpkiValidAnnouncements)
-                        .catch(error => {
-                            this.logger.log({
-                                level: "error",
-                                message: error
-                            });
-                        });
-                }, 1000);
-
-            }
+            // Store dictionary
+            clearTimeout(this.seenRpkiValidAnnouncementsTimer);
+            this.seenRpkiValidAnnouncementsTimer = setTimeout(this._storeValidAnnouncements, 1000);
+        } else if (valid === false) {
+            this.publishAlert(key, prefix, matchedRule, message, {
+                rpkiMetadata,
+                covering: result.covering,
+                valid,
+                subType: "rpki-invalid"
+            });
+        } else if (this._isRecentlySeenValid(cacheKey)) {
+            this.publishAlert(key, prefix, matchedRule, message, {
+                rpkiMetadata,
+                covering: null,
+                valid: null,
+                roaDisappeared: true,
+                subType: "rpki-disappear"
+            });
+        } else if (this.params.checkUncovered) {
+            this.publishAlert(key, prefix, matchedRule, message, {
+                rpkiMetadata,
+                covering: null,
+                valid: null,
+                subType: "rpki-unknown"
+            });
         }
     };
 
@@ -199,26 +191,22 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
     override monitor = (message: Announcement) => {
         try {
-            const messageOrigin = message.originAS;
-            const prefix = message.prefix;
-
+            const {originAS, prefix} = message;
             const matchedPrefixRules = this.getMoreSpecificMatches(prefix, false, true);
 
-            if (matchedPrefixRules.length) {
-                for (let matchedPrefixRule of matchedPrefixRules) {
-                    if (matchedPrefixRule.matched) { // There is a prefix match
-                        if (!matchedPrefixRule.matched.ignore && matchedPrefixRule.included) { // The prefix match is not excluded in any way
-                            this.validate(message, matchedPrefixRule.matched);
-                        }
-                    }
+            for (const {matched, included} of matchedPrefixRules) {
+                // There is a prefix match, not excluded in any way
+                if (included && !matched.ignore) {
+                    this.validate(message, matched);
                 }
-            } else {
-                const matchedASRule = this.getMonitoredAsMatch(messageOrigin); // Try AS match
+            }
+
+            if (matchedPrefixRules.length === 0) {
+                const matchedASRule = this.getMonitoredAsMatch(originAS); // Try AS match
                 if (matchedASRule) {
                     this.validate(message, matchedASRule);
                 }
             }
-
         } catch (error) {
             this.logger.log({
                 level: "error",

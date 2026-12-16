@@ -1,8 +1,8 @@
 import Config from "./config";
 import yaml from "js-yaml";
 import {loadYaml} from "../utils/yaml";
-import fs from "fs";
-import path from "path";
+import fs from "node:fs";
+import path from "node:path";
 import type {UserConfig} from "../types";
 
 // For each report module, the groups and their contacts
@@ -16,22 +16,23 @@ export default class ConfigYml extends Config {
 
     constructor(params?: unknown) {
         super(params);
-        this.configFile = global.EXTERNAL_CONFIG_FILE ||
-            ((global.EXTERNAL_VOLUME_DIRECTORY)
-                ? global.EXTERNAL_VOLUME_DIRECTORY + "config.yml"
+        this.configFile =
+            globalThis.EXTERNAL_CONFIG_FILE ||
+            (globalThis.EXTERNAL_VOLUME_DIRECTORY
+                ? `${globalThis.EXTERNAL_VOLUME_DIRECTORY}config.yml`
                 : path.resolve(process.cwd(), "config.yml"));
 
-        this.groupsFile = global.EXTERNAL_GROUP_FILE;
+        this.groupsFile = globalThis.EXTERNAL_GROUP_FILE;
 
         console.log("Loaded config:", this.configFile);
-    };
+    }
 
     override save = (config: UserConfig): void => {
         try {
             fs.writeFileSync(this.configFile, yaml.dump(config));
             yaml.load(fs.readFileSync(this.configFile, "utf8")); // Test readability and format
         } catch (error) {
-            throw new Error("Cannot save the configuration in " + this.configFile);
+            throw new Error(`Cannot save the configuration in ${this.configFile}`, {cause: error});
         }
     };
 
@@ -45,7 +46,10 @@ export default class ConfigYml extends Config {
 
                 return config;
             } catch (error) {
-                throw new Error("The file " + this.configFile + " is not valid yml: " + (error as Error).message.split(":")[0]);
+                throw new Error(
+                    `The file ${this.configFile} is not valid yml: ${(error as Error).message.split(":")[0]}`,
+                    {cause: error}
+                );
             }
         } else {
             console.log("Impossible to load config.yml. A default configuration file has been generated.");
@@ -55,7 +59,7 @@ export default class ConfigYml extends Config {
                     fs.writeFileSync(this.configFile, data);
                     yaml.load(fs.readFileSync(this.configFile, "utf8")); // Test readability and format
 
-                    this._readUserGroupsFiles(data);
+                    this._readUserGroupsFiles(data as unknown as UserConfig); // Never reached: data is a Blob, which cannot be written
                 })
                 .catch(() => {
                     fs.writeFileSync(this.configFile, ymlBasicConfig); // Download failed, write simple default config
@@ -65,45 +69,38 @@ export default class ConfigYml extends Config {
         }
     };
 
+    _loadUserGroups = (config: UserConfig, groupsFile: string) => {
+        const userGroups = loadYaml<UserGroups>(fs.readFileSync(groupsFile, "utf8")) || {};
+
+        for (const report of config.reports) {
+            const groups = userGroups[report.file];
+            if (groups) {
+                // @ts-expect-error it throws if the report has no params: at boot the configuration is not loaded
+                report.params.userGroups = groups;
+            }
+        }
+    };
+
     _readUserGroupsFiles = (config: UserConfig) => {
         if (config.groupsFile) {
-            this.groupsFile = ((config.volume)
+            this.groupsFile = config.volume
                 ? config.volume + config.groupsFile
-                : path.resolve(process.cwd(), config.groupsFile));
+                : path.resolve(process.cwd(), config.groupsFile);
 
-            const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
-
-            for (let report of config.reports) {
-                const name = report.file;
-                const groups = userGroups[name];
-                if (userGroups[name]) {
-                    // @ts-expect-error it throws if the report has no params, and the configuration is not loaded
-                    report.params.userGroups = groups;
-                }
-            }
+            const {groupsFile} = this;
+            this._loadUserGroups(config, groupsFile);
 
             this._groupsFileWatcher = () => {
                 if (this._watchPrefixFileTimer) {
                     clearTimeout(this._watchPrefixFileTimer);
                 }
                 this._watchPrefixFileTimer = setTimeout(() => {
-                    const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile!, "utf8")) || {};
-
-                    for (let report of config.reports) {
-                        const name = report.file;
-                        const groups = userGroups[name];
-
-                        if (userGroups[name]) {
-                            // @ts-expect-error it throws if the report has no params
-                            report.params.userGroups = groups;
-                        }
-                    }
-                }, global.EXTERNAL_DELAY_TEST || 5000);
+                    this._loadUserGroups(config, groupsFile);
+                }, globalThis.EXTERNAL_DELAY_TEST || 5000);
             };
 
-            fs.watchFile(this.groupsFile, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._groupsFileWatcher); // 5007 is the default of Node.js
+            fs.watchFile(groupsFile, {interval: globalThis.EXTERNAL_DELAY_TEST || 5007}, this._groupsFileWatcher); // 5007 is the default of Node.js
         }
-
     };
 
     stopWatching = () => {
@@ -112,5 +109,4 @@ export default class ConfigYml extends Config {
             this._groupsFileWatcher = null;
         }
     };
-
 }

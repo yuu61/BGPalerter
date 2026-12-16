@@ -32,60 +32,33 @@
 
 const chai = require("chai");
 const chaiSubset = require("chai-subset");
-const fs = require("fs");
-const expect = chai.expect;
+const fs = require("node:fs");
+const {expect} = chai;
 const asyncTimeout = 120000;
 chai.use(chaiSubset);
 
-global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
 fs.copyFileSync("tests/rpki_tests/vrp.missing.json", "tests/rpki_tests/vrp.json");
 
+const eventually = require("../helpers/eventually");
+const {collectAlerts} = require("../helpers/alerts");
 const worker = require("../../index");
-const pubSub = worker.pubSub;
-
+const {pubSub} = worker;
 
 pubSub.publish("test-type", "rpki");
 
-describe("RPKI monitoring external", function () {
+describe("RPKI monitoring external", () => {
+    it("missing roas", async () => {
+        const alerts = collectAlerts(pubSub, "roa");
 
-    it("missing roas", function (done) {
-
-        const expectedData = {
-
-            "a82_112_100_0_24-2914-null": {
-                id: "a82_112_100_0_24-2914-null",
+        await eventually(() => {
+            const alert = alerts.find(i => i.id === "a82_112_100_0_24-2914-null"); // There are also other alerts
+            expect(alert).to.containSubset({
                 origin: "roa-monitor",
                 affected: "82.112.100.0/24",
                 message: "The route 82.112.100.0/24 announced by AS2914 is no longer covered by a ROA"
-            }
-
-        };
-
-        let rpkiTestCompletedExternal = false;
-
-        pubSub.subscribe("roa", function (message, type) {
-            try {
-
-                message = JSON.parse(JSON.stringify(message));
-                const id = message.id;
-
-                if (!rpkiTestCompletedExternal && Object.keys(expectedData).includes(id)) {
-                    expect(message).to.containSubset(expectedData[id]);
-
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
-
-                    rpkiTestCompletedExternal = true;
-                    done();
-                }
-            } catch (error) {
-                rpkiTestCompletedExternal = true;
-                done(error);
-            }
-        });
-
+            });
+            expect(alert).to.contain.keys(["latest", "earliest"]);
+        }, asyncTimeout - 10000);
     }).timeout(asyncTimeout);
 });

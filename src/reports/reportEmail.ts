@@ -32,7 +32,7 @@
 
 import Report from "./report";
 import nodemailer from "nodemailer";
-import emailTemplates from "./email_templates/emailTemplates";
+import EmailTemplates from "./email_templates/emailTemplates";
 import type {SendMailOptions, SMTPTransportOptions, Transporter} from "nodemailer";
 import type {ReportParams} from "./report";
 import type {AlertGroup, Env} from "../types";
@@ -41,39 +41,32 @@ export interface ReportEmailParams extends ReportParams {
     senderEmail: string;
     smtp: SMTPTransportOptions;
     notifiedEmails?: Record<string, string[]>;
+    userGroups?: Record<string, string[]>;
 }
 
 export default class ReportEmail extends Report {
-
     declare params: ReportEmailParams;
-    declare emailTemplates: emailTemplates;
+    declare emailTemplates: EmailTemplates;
     declare templates: Record<string, string>;
     declare emailBacklog: SendMailOptions[];
     declare transporter?: Transporter; // Undefined if the report is not enabled
 
     constructor(channels: string[], params: ReportEmailParams, env: Env) {
         super(channels, params, env);
-        this.emailTemplates = new emailTemplates(this.logger);
+        this.emailTemplates = new EmailTemplates(this.logger);
         this.templates = {};
         this.emailBacklog = [];
 
-        if (!this.getUserGroup("default")) {
-            this.enabled = false;
-            this.logger.log({
-                level: "error",
-                message: "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
-            });
-        } else {
-
+        if (this.getUserGroup("default")) {
             this.transporter = nodemailer.createTransport(this.params.smtp);
 
-            for (let channel of channels) {
+            for (const channel of channels) {
                 try {
                     this.templates[channel] = this.emailTemplates.getTemplate(channel);
-                } catch (error) {
+                } catch {
                     this.logger.log({
                         level: "error",
-                        message: channel + " template cannot be loaded"
+                        message: `${channel} template cannot be loaded`
                     });
                 }
             }
@@ -92,32 +85,31 @@ export default class ReportEmail extends Report {
                     this._sendEmail(nextEmail);
                 }
             }, 3000);
+        } else {
+            this.enabled = false;
+            this.logger.log({
+                level: "error",
+                message:
+                    "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
+            });
         }
-    };
+    }
 
-
-    override getUserGroup = (group: string | string[]): string[] => {
+    override getUserGroup = (group: string | string[]): string[] | undefined => {
         const groups = this.params.notifiedEmails || this.params.userGroups || {};
 
         return groups[group as string] || groups["default"];
     };
 
     getEmails = (content: AlertGroup): string[][] => {
-        const users = content.data
-            .map(item => {
-                if (item.matchedRule) {
-                    return item.matchedRule.group || "default";
-                } else {
-                    return false;
-                }
-            })
-            .filter(item => !!item);
+        const users = new Set(content.data.map(item => item.matchedRule.group || "default"));
 
         try {
-            return [...new Set(users)]
-                .map(user => this.getUserGroup(user as string | string[]))
-                .filter(item => !!item);
-        } catch (error) {
+            return [...users].flatMap(user => {
+                const emails = this.getUserGroup(user);
+                return emails ? [emails] : [];
+            });
+        } catch {
             this.logger.log({
                 level: "error",
                 message: "Not all groups have an associated email address"
@@ -130,28 +122,24 @@ export default class ReportEmail extends Report {
     getEmailText = (channel: string, content: AlertGroup) => {
         const context = this.getContext(channel, content);
         const paths = JSON.parse(`[${context.paths}]`);
-        context.paths = paths.length ? paths.join("\n") : "Disabled";
-        return this.parseTemplate(this.templates[channel]!, context);
+        context.paths = paths.length > 0 ? paths.join("\n") : "Disabled";
+        return this.parseTemplate(this.templates[channel] || "", context);
     };
 
     _sendEmail = (email: SendMailOptions) => {
-        this.transporter!
-            .sendMail(email)
-            .catch(error => {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+        this.transporter?.sendMail(email).catch(error => {
+            this.logger.log({
+                level: "error",
+                message: error
             });
+        });
     };
 
     override report = (channel: string, content: AlertGroup) => {
-
         if (this.enabled) {
             const emailGroups = this.getEmails(content);
 
-            for (let emails of emailGroups) {
-
+            for (const emails of emailGroups) {
                 const text = this.getEmailText(channel, content);
 
                 if (text) {
@@ -164,8 +152,8 @@ export default class ReportEmail extends Report {
                     this.emailBacklog.push({
                         from: this.params.senderEmail,
                         to,
-                        subject: "BGP alert: " + channel,
-                        text: text,
+                        subject: `BGP alert: ${channel}`,
+                        text,
                         headers: {
                             "auto-submitted": "auto-generated"
                         }

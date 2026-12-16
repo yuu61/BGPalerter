@@ -45,54 +45,48 @@ export interface ReportPullAPIParams extends ReportParams {
 }
 
 export default class ReportPullAPI extends Report {
-
     declare params: ReportPullAPIParams;
     declare name: string;
     declare maxAlertsAmount: number;
     declare lastQuery: number | null;
-    declare alerts: { group: string | string[], alert: AlertGroup }[];
+    declare alerts: {group: string | string[]; alert: AlertGroup}[];
 
     constructor(channels: string[], params: ReportPullAPIParams, env: Env) {
         super(channels, params, env);
 
-        // @ts-expect-error the left side is always used, hence the configured name is ignored
-        this.name = "reportPullAPI" || this.params.name;
+        this.name = "reportPullAPI"; // The configured name is ignored
         this.enabled = true;
         this.maxAlertsAmount = Math.min(this.params.maxAlertsAmount || 25, 100);
         this.lastQuery = null;
 
-        let restDefault = env.config.rest || {port: params.port, host: params.host};
+        const restDefault = env.config.rest || {port: params.port, host: params.host};
         const rest = new RestApi(restDefault);
 
-        rest.addUrl("/alerts", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
-        rest.addUrl("/alerts/:hash", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts/:hash", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
-        rest.addUrl("/alerts/groups/:group", this.respond)
-            .catch(error => {
-                env.logger.log({
-                    level: "error",
-                    message: error
-                });
+        rest.addUrl("/alerts/groups/:group", this.respond).catch(error => {
+            env.logger.log({
+                level: "error",
+                message: error
             });
+        });
 
         this.alerts = [];
-    };
+    }
 
     respond = (req: Request, res: Response, next: NextFunction) => {
-        (res as any).contentType = "json";
         res.send({
             meta: {
                 lastQuery: this.lastQuery
@@ -100,35 +94,28 @@ export default class ReportPullAPI extends Report {
             data: this._getAlerts(req.params)
         });
         next();
-        this.lastQuery = new Date().getTime();
+        this.lastQuery = Date.now();
     };
 
-    _getAlerts = ({hash, group}: { hash?: string, group?: string }) => {
-        let alerts: ReportPullAPI["alerts"];
-
+    _getAlerts = ({hash, group}: {hash?: string; group?: string}) => {
         if (group) {
-            alerts = this.alerts.filter(i => i.group === group);
-        } else if (hash) {
-            alerts = this.alerts.filter(i => i.alert.hash === hash);
-        } else {
-            alerts = this.alerts;
+            return this.alerts.filter(i => i.group === group).map(i => i.alert);
         }
 
-        return alerts.map(i => i.alert);
+        if (hash) {
+            return this.alerts.filter(i => i.alert.hash === hash).map(i => i.alert);
+        }
+
+        return this.alerts.map(i => i.alert);
     };
 
-    override getUserGroup = (group: string | string[]): null => {
-        return null;
-    };
+    override getUserGroup = (_group: string | string[]): null => null;
 
-    override report = (channel: string, content: AlertGroup) => {
+    override report = (_channel: string, content: AlertGroup) => {
         if (this.enabled) {
-            let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
-
-            groups = (groups.length) ? [...new Set(groups)] : ["default"];
             content.hash = md5(content.id);
 
-            for (let group of groups) {
+            for (const group of this._getGroups(content)) {
                 this.alerts.push({
                     group,
                     alert: content

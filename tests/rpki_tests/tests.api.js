@@ -31,11 +31,10 @@
  */
 
 const chai = require("chai");
-const fs = require("fs");
+const fs = require("node:fs");
 const chaiSubset = require("chai-subset");
-const expect = chai.expect;
+const {expect} = chai;
 const asyncTimeout = 200000;
-const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 chai.use(chaiSubset);
 
 const cacheFile = ".cache/seen-rpki-valid-announcements.json";
@@ -43,22 +42,20 @@ if (fs.existsSync(cacheFile)) {
     fs.unlinkSync(cacheFile);
 }
 
-global.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.api.yml";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.api.yml";
+const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 const worker = require("../../index");
-const pubSub = worker.pubSub;
+const {pubSub} = worker;
 
-
-describe("RPKI monitoring api", function () {
-
-    it("api connector", function (done) {
-
+describe("RPKI monitoring api", () => {
+    it("api connector", async () => {
         const expectedData = {
-
             "a103_21_244_0_24-13335-false": {
                 id: "a103_21_244_0_24-13335-false",
                 origin: "rpki-monitor",
                 affected: "103.21.244.0/24",
-                message: "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
+                message:
+                    "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
             },
 
             "a8_8_8_8_22-2914-null": {
@@ -69,41 +66,11 @@ describe("RPKI monitoring api", function () {
             }
         };
 
-        let rpkiTestCompleted = false;
-        let started = false;
-        pubSub.subscribe("rpki", function (message, type) {
-            try {
-                if (started && !rpkiTestCompleted) {
-                    message = JSON.parse(JSON.stringify(message));
-                    const id = message.id;
-
-                    expect(Object.keys(expectedData).includes(id)).to.equal(true);
-                    expect(expectedData[id] != null).to.equal(true);
-
-                    expect(message).to
-                        .containSubset(expectedData[id]);
-
-                    expect(message).to.contain
-                        .keys([
-                            "latest",
-                            "earliest"
-                        ]);
-
-                    delete expectedData[id];
-                    if (Object.keys(expectedData).length === 0) {
-                        setTimeout(() => {
-                            rpkiTestCompleted = true;
-                            done();
-                        }, unexpectedAlertsWait);
-                    }
-                }
-            } catch (error) {
-                rpkiTestCompleted = true;
-                done(error);
-            }
-        });
+        const alerts = collectAlerts(pubSub, "rpki");
         pubSub.publish("test-type", "rpki");
-        started = true;
-    }).timeout(asyncTimeout);
 
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
+    }).timeout(asyncTimeout);
 });

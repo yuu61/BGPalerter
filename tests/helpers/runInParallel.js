@@ -30,22 +30,24 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const {spawn} = require("child_process");
+const {spawn} = require("node:child_process");
 
 /**
  * Runs each test file in its own mocha process. Don't use "mocha --parallel" instead: if a worker crashes, it exits with 0.
  */
-const run = file => new Promise(resolve => {
-    const mocha = spawn("./node_modules/.bin/mocha", ["--exit", "--require", "./babel-register.js", file]);
-    let output = "";
+const run = file =>
+    new Promise(resolve => {
+        const mocha = spawn("./node_modules/.bin/mocha", ["--exit", "--require", "./babel-register.js", file]);
+        const output = [];
 
-    mocha.stdout.on("data", data => output += data);
-    mocha.stderr.on("data", data => output += data);
-    mocha.on("close", code => {
-        console.log(`${file}\n${output}`);
-        resolve(code === 0);
+        mocha.stdout.on("data", data => output.push(data));
+        mocha.stderr.on("data", data => output.push(data));
+        mocha.on("close", code => {
+            console.log(`${file}\n${Buffer.concat(output)}`);
+            resolve(code === 0);
+        });
     });
-});
 
-Promise.all(process.argv.slice(2).map(run))
-    .then(results => process.exit(results.length > 0 && results.every(passed => passed) ? 0 : 1));
+Promise.all(process.argv.slice(2).map(run)).then(results =>
+    process.exit(results.length > 0 && results.every(passed => passed) ? 0 : 1)
+);

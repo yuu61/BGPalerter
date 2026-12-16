@@ -32,7 +32,7 @@
 
 import Report from "./report";
 import syslog from "syslog-client";
-import os from "os";
+import os from "node:os";
 import type {Client, ClientOptions} from "syslog-client";
 import type {ReportParams} from "./report";
 import type {AlertGroup, Env} from "../types";
@@ -45,7 +45,6 @@ export interface ReportSyslogParams extends ReportParams {
 }
 
 export default class ReportSyslog extends Report {
-
     declare params: ReportSyslogParams;
     declare client: Client | null;
     declare connected: boolean;
@@ -61,7 +60,7 @@ export default class ReportSyslog extends Report {
         this.host = params.host;
         this.options = {
             syslogHostname: os.hostname(),
-            transport: (params.transport === "tcp") ? syslog.Transport.Tcp : syslog.Transport.Udp,
+            transport: params.transport === "tcp" ? syslog.Transport.Tcp : syslog.Transport.Udp,
             port: params.port
         };
     }
@@ -74,7 +73,7 @@ export default class ReportSyslog extends Report {
 
     _connectToSyslog = () => {
         if (!this.connecting) {
-            this.connecting = new Promise((resolve, reject) => {
+            this.connecting = new Promise(resolve => {
                 if (this.connected) {
                     resolve(true);
                 } else {
@@ -88,7 +87,7 @@ export default class ReportSyslog extends Report {
                     this.client.on("close", error => {
                         this.logger.log({
                             level: "error",
-                            message: "Syslog disconnected: " + error
+                            message: `Syslog disconnected: ${error}`
                         });
                         this.connected = false;
                         this.connecting = null;
@@ -97,7 +96,7 @@ export default class ReportSyslog extends Report {
                     this.client.on("error", error => {
                         this.logger.log({
                             level: "error",
-                            message: "Syslog: " + error
+                            message: `Syslog: ${error}`
                         });
                     });
 
@@ -109,8 +108,8 @@ export default class ReportSyslog extends Report {
         return this.connecting;
     };
 
-    override report = (channel: string, content: AlertGroup) => {
-        return this._connectToSyslog()
+    override report = (channel: string, content: AlertGroup) =>
+        this._connectToSyslog()
             .then(() => {
                 const message = this._getMessage(channel, content);
 
@@ -119,11 +118,11 @@ export default class ReportSyslog extends Report {
                     message: `[reportSyslog] sending report to: ${this.host}`
                 });
 
-                this.client!.log(message, {}, error => {
+                this.client?.log(message, {}, error => {
                     if (error) {
                         this.logger.log({
                             level: "error",
-                            message: "Syslog: " + error
+                            message: `Syslog: ${error}`
                         });
                     }
                 });
@@ -131,9 +130,7 @@ export default class ReportSyslog extends Report {
             .catch(error => {
                 this.logger.log({
                     level: "error",
-                    message: "Syslog: " + error
+                    message: `Syslog: ${error}`
                 });
             });
-    };
-
 }

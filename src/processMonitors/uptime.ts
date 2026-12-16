@@ -37,7 +37,6 @@ import type {HttpClient} from "../utils/axiosEnrich";
 import type ConnectorFactory from "../connectorFactory";
 
 export default class Uptime {
-
     declare connectors: ConnectorFactory;
     declare params: unknown;
     declare axios: HttpClient;
@@ -47,21 +46,16 @@ export default class Uptime {
         this.params = params;
 
         this.axios = axiosEnrich(axios, `${env.clientId}/${env.version}`);
-    };
-
+    }
 
     getCurrentStatus = () => {
         const connectors = this.connectors
             .getConnectors()
-            .filter(connector => {
-                return connector.constructor.name !== "ConnectorSwUpdates";
-            })
-            .map(connector => {
-                return {
-                    name: connector.constructor.name,
-                    connected: connector.connected
-                };
-            });
+            .filter(connector => connector.constructor.name !== "ConnectorSwUpdates")
+            .map(connector => ({
+                name: connector.constructor.name,
+                connected: connector.connected
+            }));
 
         const disconnected = connectors.some(connector => !connector.connected);
         const rpki = env.rpki.getStatus();
@@ -73,9 +67,5 @@ export default class Uptime {
             connectors,
             rpki
         };
-
     };
-
 }
-
-

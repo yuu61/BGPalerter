@@ -30,13 +30,15 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+const {setTimeout: sleep} = require("node:timers/promises");
+
 /**
  * Repeats a check until it doesn't throw. Use it instead of waiting for a fixed time.
  */
-module.exports = async function eventually(check, timeout = 18000) {
+module.exports = (check, timeout = 18000) => {
     const deadline = Date.now() + timeout;
 
-    for (; ;) {
+    const attempt = async () => {
         try {
             return await check();
         } catch (error) {
@@ -44,6 +46,10 @@ module.exports = async function eventually(check, timeout = 18000) {
                 throw error;
             }
         }
-        await new Promise(resolve => setTimeout(resolve, 100));
-    }
+        await sleep(100);
+
+        return attempt();
+    };
+
+    return attempt();
 };

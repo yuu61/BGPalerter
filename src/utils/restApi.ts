@@ -14,7 +14,6 @@ export default class RestApi {
     declare _serverPromise: Promise<void> | null;
 
     constructor(params: RestConfig) {
-
         this.params = params;
         this.port = this.params.port || 8011;
         this.host = this.params.host || null;
@@ -22,7 +21,8 @@ export default class RestApi {
         this.urls = {};
         this._serverPromise = null;
 
-        if (!!RestApi._instance) {
+        if (RestApi._instance) {
+            // biome-ignore lint/correctness/noConstructorReturn: the class is a singleton
             return RestApi._instance;
         }
 
@@ -35,7 +35,8 @@ export default class RestApi {
                 try {
                     if (this.port) {
                         this.server = express();
-                        this.server.listen(this.port, (this.host || undefined) as string, () => { // Without host, it listens on all the addresses
+                        // Without host, it listens on all the addresses
+                        this.server.listen(this.port, (this.host || undefined) as string, () => {
                             this.enabled = true;
                             resolve();
                         });
@@ -56,12 +57,10 @@ export default class RestApi {
     addUrl = (url: string, callback: RequestHandler): Promise<void> => {
         if (this.urls[url]) {
             return Promise.reject("The URL for the REST API already exists and cannot be replaced");
-        } else {
-            this.urls[url] = callback;
-            return this._startServer()
-                .then(() => {
-                    this.server!.get(url, this.urls[url]!);
-                });
         }
+        this.urls[url] = callback;
+        return this._startServer().then(() => {
+            this.server?.get(url, callback);
+        });
     };
 }

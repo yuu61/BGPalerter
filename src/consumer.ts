@@ -34,91 +34,91 @@ import type Input from "./inputs/input";
 import type Monitor from "./monitors/monitor";
 import type Report from "./reports/report";
 import type {BufferItem} from "./utils/lossyBuffer";
-import type {ConnectorConstructor, Env, Logger} from "./types";
+import type {ConnectorConstructor, Env, Logger, Message} from "./types";
 
 export default class Consumer {
-
     declare logger: Logger;
     declare connectors: Record<string, ConnectorConstructor>;
-    declare monitors: Monitor<any, any>[];
+    declare monitors: Monitor[];
     declare reports: Report[];
 
     constructor(env: Env, input: Input) {
         this.logger = env.logger;
         this.connectors = {};
 
-        for (let connector of env.config.connectors) {
+        for (const connector of env.config.connectors) {
             this.connectors[connector.name] = connector.class;
         }
 
-        this.monitors = this._createAll(env.config.monitors,
-            monitor => new monitor.class(monitor.name, monitor.channel, monitor.params || {}, env, input));
+        this.monitors = this._createAll(
+            env.config.monitors,
+            monitor => new monitor.class(monitor.name, monitor.channel, (monitor.params || {}) as never, env, input)
+        );
 
-        this.reports = this._createAll(env.config.reports,
-            report => new report.class(report.channels, report.params || {}, env));
+        this.reports = this._createAll(
+            env.config.reports,
+            report => new report.class(report.channels, (report.params || {}) as never, env)
+        );
 
         process.on("message", this.dispatch);
         env.pubSub.subscribe("data", this.dispatch);
-    };
+    }
 
     // If one of the components cannot be created, the error is logged and the others are created anyway
     _createAll = <D, C>(definitions: D[], create: (definition: D) => C): C[] => {
         const components: C[] = [];
 
-        for (let definition of definitions) {
+        for (const definition of definitions) {
             try {
                 components.push(create(definition));
             } catch (error) {
-                this.logger.log({
-                    level: "error",
-                    message: error
-                });
+                this._logError(error);
             }
         }
 
         return components;
     };
 
-    dispatch = (buffer: BufferItem[]) => {
+    _logError = (error: unknown) => {
+        this.logger.log({
+            level: "error",
+            message: error
+        });
+    };
+
+    _getMessages = ({connector, message}: BufferItem): Message[] => {
+        const connectorClass = this.connectors[connector];
+
+        if (!connectorClass) {
+            throw new Error(`Unknown connector: ${connector}`);
+        }
+
+        return connectorClass.transform(message as never) || [];
+    };
+
+    _monitorMessages = (monitor: Monitor, messages: Message[]) => {
         try {
-            for (let data of buffer) {
-
-                const connector = data.connector;
-                const messagesRaw = data.message;
-                const messages = this.connectors[connector]!.transform(messagesRaw) || [];
-
-                for (let monitor of this.monitors) {
-
-                    try {
-                        // Blocking filtering to reduce stack usage
-                        for (const message of messages.filter(monitor.filter)) {
-
-                            // Promise call to reduce waiting times
-                            monitor
-                                .monitor(message)
-                                .catch(error => {
-                                    this.logger.log({
-                                        level: "error",
-                                        message: error
-                                    });
-                                });
-                        }
-                    } catch (error) {
-                        this.logger.log({
-                            level: "error",
-                            message: (error as Error).message
-                        });
-                    }
-                }
+            // Blocking filtering to reduce stack usage
+            for (const message of messages.filter(monitor.filter)) {
+                // Promise call to reduce waiting times
+                monitor.monitor(message).catch(this._logError);
             }
         } catch (error) {
-            this.logger.log({
-                level: "error",
-                message: (error as Error).message
-            });
+            this._logError((error as Error).message);
         }
     };
 
+    dispatch = (buffer: BufferItem[]) => {
+        try {
+            for (const data of buffer) {
+                const messages = this._getMessages(data);
+
+                for (const monitor of this.monitors) {
+                    this._monitorMessages(monitor, messages);
+                }
+            }
+        } catch (error) {
+            this._logError((error as Error).message);
+        }
+    };
 }
-
-

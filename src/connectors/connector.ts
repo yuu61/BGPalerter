@@ -38,19 +38,23 @@ import type PubSub from "../utils/pubSub";
 import type Input from "../inputs/input";
 import type {Env, LoadedConfig, Logger, Message} from "../types";
 
-export interface ConnectorParams {
-    blacklistSources?: (string | number)[] | null;
+// The part of the messages used to filter their source
+interface SourcedMessage {
+    data?: {peer: string; peerAS: number};
 }
 
-type MessageCallback = (message: any) => void;
+type MessageCallback = (message: SourcedMessage) => void;
 
 interface Filters {
     asns: number[];
     prefixes: string[];
 }
 
-export default class Connector {
+export interface ConnectorParams {
+    blacklistSources?: (string | number)[] | null;
+}
 
+export default class Connector {
     declare version: string;
     declare config: LoadedConfig;
     declare logger: Logger;
@@ -79,8 +83,22 @@ export default class Connector {
         this.axios = axiosEnrich(axios, `${env.clientId}/${env.version}`);
     }
 
-    static transform = (message: any): Message[] | undefined => {
+    static transform = (_message: never): Message[] | undefined => {
         throw new Error("The method transform (STATIC) MUST be implemented");
+    };
+
+    _isBlacklisted = ({prefixes, asns}: Filters, {data}: SourcedMessage): boolean => {
+        if (data && (data.peerAS || data.peer)) {
+            const messagePeer = ipUtils.toPrefix(data.peer);
+
+            return (
+                prefixes.some(
+                    prefix => ipUtils.isEqualPrefix(prefix, messagePeer) || ipUtils.isSubnet(prefix, messagePeer)
+                ) || asns.includes(data.peerAS)
+            );
+        }
+
+        return false;
     };
 
     _parseFilters = (callback: MessageCallback): MessageCallback | null => {
@@ -89,33 +107,22 @@ export default class Connector {
         if (blacklistSources) {
             const filters: Filters = {
                 asns: blacklistSources.filter(i => Number.isInteger(i)) as number[],
-                prefixes: (blacklistSources as string[]).filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i)).map(i => ipUtils.toPrefix(i))
+                prefixes: (blacklistSources as string[])
+                    .filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i))
+                    .map(i => ipUtils.toPrefix(i))
             };
 
-            const generateCallback = (filters: Filters, callback: MessageCallback): MessageCallback => {
-                return (message) => {
-                    const {data} = message;
-
-                    if (data && (data.peerAS || data.peer)) {
-                        const messagePeer = ipUtils.toPrefix(data.peer);
-                        if (!filters.prefixes.some(prefix => ipUtils.isEqualPrefix(prefix, messagePeer) || ipUtils.isSubnet(prefix, messagePeer))
-                            && !filters.asns.includes(data.peerAS)) {
-                            return callback(message);
-                        }
-                    } else {
-                        return callback(message);
-                    }
-                };
+            return message => {
+                if (!this._isBlacklisted(filters, message)) {
+                    callback(message);
+                }
             };
-
-            return generateCallback(filters, callback);
-        } else {
-            return null;
         }
+        return null;
     };
 
     connect = (): Promise<unknown> =>
-        new Promise((resolve, reject) => reject(new Error("The method connect MUST be implemented")));
+        new Promise((_resolve, reject) => reject(new Error("The method connect MUST be implemented")));
 
     _error = (error: unknown) => {
         if (this.errorCallback) {
@@ -123,7 +130,7 @@ export default class Connector {
         }
     };
 
-    subscribe = (input: Input): Promise<unknown> | void => {
+    subscribe = (_input: Input): Promise<unknown> | undefined => {
         throw new Error("The method subscribe MUST be implemented");
     };
 
@@ -136,7 +143,7 @@ export default class Connector {
 
     _message = (message: unknown) => {
         if (this.messageCallback) {
-            this.messageCallback(message);
+            this.messageCallback(message as SourcedMessage);
         }
     };
 

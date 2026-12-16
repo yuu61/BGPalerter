@@ -32,14 +32,57 @@
 
 import yaml from "js-yaml";
 import {loadYaml} from "../utils/yaml";
-import fs from "fs";
+import fs from "node:fs";
 import Input from "./input";
 import ipUtils from "ip-sub";
 import {AS} from "../model";
-import type {Env, MonitoredAS, MonitoredPrefix, PathRule, PrefixList, PrefixListOptions} from "../types";
+import {compileRegex, isDefined, toPathRules} from "../utils/helpers";
+import type {
+    ASRule,
+    Env,
+    MonitoredAS,
+    MonitoredPrefix,
+    PathRule,
+    PrefixList,
+    PrefixListOptions,
+    PrefixRule
+} from "../types";
+
+// The neighbors can be a list or a single AS. If the list is empty, any neighbor triggers an alert
+const toNeighbors = (asns: ASRule["upstreams"]): AS | null => {
+    const list = asns === "" ? [] : [asns ?? []].flat();
+
+    return list.length > 0 ? new AS(list) : null;
+};
+
+const areValidNeighbors = (asns: ASRule["upstreams"]) => {
+    try {
+        toNeighbors(asns);
+
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const addUnique = <T>(items: Map<string, T>, key: string, value: T, error: string) => {
+    if (items.has(key)) {
+        throw new Error(error);
+    }
+    items.set(key, value);
+};
+
+const isValidLength = (length: unknown) => !length || (typeof length === "number" && length > 1);
+
+const isValidRegex = (pattern?: string) => {
+    try {
+        return !pattern || Boolean(compileRegex(pattern));
+    } catch {
+        return false;
+    }
+};
 
 export default class InputYml extends Input {
-
     declare options: PrefixListOptions;
     declare defaultPrefixFile?: string;
     declare _watchedPrefixFiles: string[];
@@ -54,16 +97,17 @@ export default class InputYml extends Input {
 
         if (!this.config.monitoredPrefixesFiles || this.config.monitoredPrefixesFiles.length === 0) {
             throw new Error("The monitoredPrefixesFiles key is missing in the config file");
-        } else if (this.config.monitoredPrefixesFiles.length === 1) {
+        }
+        if (this.config.monitoredPrefixesFiles.length === 1) {
             this.setReGeneratePrefixList();
         }
-    };
+    }
 
     override loadPrefixes = (): Promise<unknown> => {
-        this.defaultPrefixFile = this.config.volume + this.config.monitoredPrefixesFiles[0];
+        const [firstFile = ""] = this.config.monitoredPrefixesFiles || []; // Never empty, see the constructor
+        this.defaultPrefixFile = this.config.volume + firstFile;
         if (!fs.existsSync(this.defaultPrefixFile)) {
-            return this.generate()
-                .then(() => this._loadPrefixes());
+            return this.generate().then(() => this._loadPrefixes());
         }
 
         return this._loadPrefixes();
@@ -83,284 +127,254 @@ export default class InputYml extends Input {
                         message: error
                     });
                 });
-        }, global.EXTERNAL_DELAY_TEST || 5000);
+        }, globalThis.EXTERNAL_DELAY_TEST || 5000);
     };
 
     _watchPrefixFile = (file: string) => {
         if (!this._watchedPrefixFiles.includes(file)) {
             this._watchedPrefixFiles.push(file);
 
-            fs.watchFile(file, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._prefixFileWatcher); // 5007 is the default of Node.js
+            fs.watchFile(file, {interval: globalThis.EXTERNAL_DELAY_TEST || 5007}, this._prefixFileWatcher); // 5007 is the default of Node.js
         }
     };
 
     stopWatching = () => {
-        for (let file of this._watchedPrefixFiles) {
+        for (const file of this._watchedPrefixFiles) {
             fs.unwatchFile(file, this._prefixFileWatcher);
         }
         this._watchedPrefixFiles = [];
     };
 
+    // Return null if the file doesn't exist
+    _readPrefixFile = (prefixesFile: string): PrefixList | null => {
+        const file = this.config.volume + prefixesFile;
+
+        if (!fs.existsSync(file)) {
+            return null;
+        }
+
+        const fileContent = fs.readFileSync(file, "utf8");
+        let prefixList: PrefixList;
+
+        try {
+            prefixList = loadYaml<PrefixList>(fileContent) || {};
+            this._watchPrefixFile(file);
+        } catch (error) {
+            throw new Error(`The file ${prefixesFile} is not valid yml: ${(error as Error).message.split(":")[0]}`, {
+                cause: error
+            });
+        }
+
+        if (Object.keys(prefixList).length === 0) {
+            throw new Error(
+                `No prefixes to monitor in ${prefixesFile}. Please read https://github.com/nttgin/BGPalerter/blob/main/docs/prefixes.md`
+            );
+        }
+
+        this.validate(prefixList);
+
+        return prefixList;
+    };
+
+    // An undefined list of neighbors means that they are not monitored
+    _toMonitoredAs = (asn: string, {group = "default", upstreams, downstreams, ...rule}: ASRule): MonitoredAS => ({
+        asn: new AS(asn),
+        group: [group].flat(),
+        ...rule,
+        ...(upstreams !== undefined && {upstreams: toNeighbors(upstreams)}),
+        ...(downstreams !== undefined && {downstreams: toNeighbors(downstreams)})
+    });
+
+    _toMonitoredPrefix = (
+        prefix: string,
+        {group = "default", ignore = false, excludeMonitors = [], includeMonitors = [], ...rule}: PrefixRule
+    ): MonitoredPrefix => ({
+        prefix,
+        group: [group].flat(),
+        ignore,
+        excludeMonitors,
+        includeMonitors,
+        ...rule,
+        asn: new AS(rule.asn)
+    });
+
     _loadPrefixes = () =>
-        new Promise((resolve, reject) => {
-            const uniquePrefixes: Record<string, boolean> = {};
-            const uniqueAsns: Record<string, boolean> = {};
-            let newPrefixList: MonitoredPrefix[] = [];
-            let newAsList: MonitoredAS[] = [];
+        new Promise(resolve => {
+            const prefixes = new Map<string, MonitoredPrefix>();
+            const asns = new Map<string, MonitoredAS>();
 
-            for (let prefixesFile of this.config.monitoredPrefixesFiles) {
+            for (const prefixesFile of this.config.monitoredPrefixesFiles || []) {
+                const {options, ...rules} = this._readPrefixFile(prefixesFile) || {};
 
-                const file = this.config.volume + prefixesFile;
-                let monitoredPrefixesFile = {} as PrefixList;
-                let fileContent: string;
+                Object.assign(this.options, options);
 
-                if (fs.existsSync(file)) {
-                    fileContent = fs.readFileSync(file, "utf8");
-                    try {
-                        monitoredPrefixesFile = loadYaml(fileContent) || {};
-                        this._watchPrefixFile(file);
-                    } catch (error) {
-                        reject(new Error("The file " + prefixesFile + " is not valid yml: " + (error as Error).message.split(":")[0]));
-                        return;
-                    }
+                for (const [asn, rule] of Object.entries(options?.monitorASns || {})) {
+                    addUnique(asns, asn, this._toMonitoredAs(asn, rule), `Duplicate entry for monitored AS ${asn}`);
+                }
 
-                    if (Object.keys(monitoredPrefixesFile).length === 0) {
-                        reject(new Error("No prefixes to monitor in " + prefixesFile + ". Please read https://github.com/nttgin/BGPalerter/blob/main/docs/prefixes.md"));
-                        return;
-                    }
-
-                    if (this.validate(monitoredPrefixesFile)) {
-                        if (monitoredPrefixesFile.options) {
-
-                            this.options = Object.assign(this.options, monitoredPrefixesFile.options);
-
-                            if (monitoredPrefixesFile.options.monitorASns) {
-                                const newAsnSet = Object
-                                    .keys(monitoredPrefixesFile.options.monitorASns)
-                                    .map(asn => {
-                                        if (uniqueAsns[asn]) {
-                                            throw new Error("Duplicate entry for monitored AS " + asn);
-                                        }
-                                        uniqueAsns[asn] = true;
-                                        const item = Object.assign({
-                                            asn: new AS(asn),
-                                            group: ["default"]
-                                        }, monitoredPrefixesFile.options!.monitorASns![asn]) as any;
-
-                                        if (item.upstreams && item.upstreams.length) {
-                                            item.upstreams = new AS(item.upstreams);
-                                        }
-                                        if (item.downstreams && item.downstreams.length) {
-                                            item.downstreams = new AS(item.downstreams);
-                                        }
-
-                                        return item as MonitoredAS;
-                                    });
-
-                                newAsList = newAsList.concat(newAsnSet);
-                            }
-                        }
-
-                        const monitoredPrefixes = Object
-                            .keys(monitoredPrefixesFile)
-                            .filter(i => i !== "options")
-                            .map(i => {
-                                if (uniquePrefixes[i]) {
-                                    throw new Error("Duplicate entry for " + i);
-                                }
-                                uniquePrefixes[i] = true;
-                                (monitoredPrefixesFile[i] as unknown as MonitoredPrefix).asn = new AS(monitoredPrefixesFile[i]!.asn);
-
-                                return Object.assign({
-                                    prefix: i,
-                                    group: ["default"],
-                                    ignore: false,
-                                    excludeMonitors: [],
-                                    includeMonitors: []
-                                }, monitoredPrefixesFile[i]) as unknown as MonitoredPrefix;
-                            });
-
-                        newPrefixList = newPrefixList.concat(monitoredPrefixes);
-                    }
-
+                for (const [prefix, rule] of Object.entries(rules as Record<string, PrefixRule>)) {
+                    addUnique(prefixes, prefix, this._toMonitoredPrefix(prefix, rule), `Duplicate entry for ${prefix}`);
                 }
             }
 
-            newPrefixList.sort((a, b) => {
-                return ipUtils.sortByPrefixLength(b.prefix, a.prefix);
-            });
-
-            this.asns = newAsList;
-            this.prefixes = newPrefixList;
+            this.asns = [...asns.values()];
+            this.prefixes = [...prefixes.values()].sort((a, b) => ipUtils.sortByPrefixLength(b.prefix, a.prefix));
 
             resolve(true);
         });
 
+    _getAsErrors = ([asn, {upstreams, downstreams}]: [string, ASRule]): string[] => {
+        const errors: string[] = [];
+
+        if (!new AS(asn).isValid()) {
+            errors.push("Not a valid AS number in monitorASns");
+        }
+        if (!areValidNeighbors(upstreams)) {
+            errors.push(`One of the upstream ASes provided for AS${asn} is not valid`);
+        }
+        if (!areValidNeighbors(downstreams)) {
+            errors.push(`One of the downstream ASes provided for AS${asn} is not valid`);
+        }
+
+        return errors;
+    };
+
+    _getOriginError = (prefix: string, item: PrefixRule): string | null => {
+        const isAsn = ["string", "number"].includes(typeof item.asn) || Array.isArray(item.asn);
+
+        return isAsn && new AS(item.asn).isValid() ? null : `Not a valid AS number for: ${prefix}`;
+    };
+
+    _getMonitorsError = (prefix: string, {includeMonitors, excludeMonitors}: PrefixRule): string | null => {
+        if (includeMonitors !== undefined && excludeMonitors !== undefined) {
+            return `You can define only one of includeMonitor or excludeMonitor for: ${prefix}`;
+        }
+
+        if (excludeMonitors !== undefined && !Array.isArray(excludeMonitors)) {
+            return `Not a valid excludeMonitor value for: ${prefix}`;
+        }
+
+        if (includeMonitors !== undefined && !Array.isArray(includeMonitors)) {
+            return `Not a valid includeMonitor value for: ${prefix}`;
+        }
+
+        return null;
+    };
+
+    _getPrefixError = ([prefix, item]: [string, PrefixRule]): string | null => {
+        if (!(prefix && ipUtils.isValidPrefix(prefix))) {
+            return `Not a valid prefix: ${prefix}`;
+        }
+
+        if (this.config.environment === "research") {
+            item.asn = item.asn || 0;
+        }
+
+        const originError = this._getOriginError(prefix, item);
+        if (originError) {
+            return originError;
+        }
+
+        if (!["string", "number"].includes(typeof item.description)) {
+            return `Not a valid description for: ${prefix}`;
+        }
+
+        if (typeof item.ignoreMorespecifics !== "boolean") {
+            return `Not a valid ignoreMorespecifics value for: ${prefix}`;
+        }
+
+        if (item.ignore !== undefined && typeof item.ignore !== "boolean") {
+            return `Not a valid ignore value for: ${prefix}`;
+        }
+
+        if (toPathRules(item.path).some(rule => !rule || typeof rule !== "object" || Array.isArray(rule))) {
+            return `Not a valid path value for: ${prefix}`;
+        }
+
+        return this._getMonitorsError(prefix, item);
+    };
+
+    _getPathRuleError = (rule: PathRule): string | null => {
+        if (!rule.matchDescription) {
+            return "No matchDescription set";
+        }
+
+        for (const pattern of [rule.match, rule.notMatch]) {
+            if (!isValidRegex(pattern)) {
+                return `Not valid Path regex ${pattern}`;
+            }
+        }
+
+        if (!isValidLength(rule.maxLength)) {
+            return "Not valid maxLength";
+        }
+
+        return isValidLength(rule.minLength) ? null : "Not valid minLength";
+    };
+
+    // The wrong parameters of the path rules are only reported: the rest of the configuration is loaded anyway
+    _logPathErrors = ([prefix, {path}]: [string, PrefixRule]) => {
+        for (const error of toPathRules(path).map(this._getPathRuleError)) {
+            if (error) {
+                this.logger.log({
+                    level: "error",
+                    message: `${error} in the path rules of: ${prefix}`
+                });
+            }
+        }
+    };
+
     validate = (fileContent: PrefixList): boolean => {
-        let prefixesError: (string | null)[] = [];
-        let optionsError: string[] = [];
+        const {options, ...rules} = fileContent;
+        const prefixRules = Object.entries(rules as Record<string, PrefixRule>);
 
-        const options = fileContent.options;
+        const optionsErrors = Object.entries(options?.monitorASns || {}).flatMap(this._getAsErrors);
+        const prefixesErrors = prefixRules.map(this._getPrefixError);
+        const [error] = [...prefixesErrors, ...optionsErrors].filter(isDefined);
 
-        if (options && options.monitorASns) {
-
-            for (let item in options.monitorASns) {
-                if (!new AS(item).isValid()) {
-                    optionsError.push("Not a valid AS number in monitorASns");
-                }
-                const upstreams = options.monitorASns[item]!.upstreams;
-                const downstreams = options.monitorASns[item]!.downstreams;
-                if (upstreams && upstreams.length && !new AS(upstreams).isValid()) {
-                    optionsError.push(`One of the upstream ASes provided for AS${item} is not valid`);
-                }
-                if (downstreams && downstreams.length && !new AS(downstreams).isValid()) {
-                    optionsError.push(`One of the downstream ASes provided for AS${item} is not valid`);
-                }
-            }
+        if (error !== undefined) {
+            throw new Error(error);
         }
 
-        prefixesError = Object
-            .keys(fileContent)
-            .filter(i => i !== "options")
-            .map(prefix => {
-                const item = fileContent[prefix]!;
-                let asns: (number | string)[];
+        prefixRules.forEach(this._logPathErrors);
 
-                if (!prefix || !ipUtils.isValidPrefix(prefix)) {
-                    return "Not a valid prefix: " + prefix;
-                }
-
-
-                if (this.config.environment === "research") {
-                    item.asn = item.asn || 0;
-                }
-                if (["string", "number"].includes(typeof (item.asn))) {
-                    asns = [item.asn as number | string];
-                } else if (item.asn instanceof Array) {
-                    asns = item.asn;
-                } else {
-                    return "Not a valid AS number for: " + prefix;
-                }
-
-
-                if (!new AS(asns).isValid()) {
-                    return "Not a valid AS number for: " + prefix;
-                }
-
-                if (!["string", "number"].includes(typeof (item.description))) {
-                    return "Not a valid description for: " + prefix;
-                }
-
-                if (typeof (item.ignoreMorespecifics) !== "boolean") {
-                    return "Not a valid ignoreMorespecifics value for: " + prefix;
-                }
-
-                if (item.ignore !== undefined && typeof (item.ignore) !== "boolean") {
-                    return "Not a valid ignore value for: " + prefix;
-                }
-
-                if (item.includeMonitors !== undefined && item.excludeMonitors !== undefined) {
-                    return "You can define only one of includeMonitor or excludeMonitor for: " + prefix;
-
-                }
-
-                if (item.excludeMonitors !== undefined && !Array.isArray(item.excludeMonitors)) {
-                    return "Not a valid excludeMonitor value for: " + prefix;
-                }
-
-                if (item.includeMonitors !== undefined && !Array.isArray(item.includeMonitors)) {
-                    return "Not a valid includeMonitor value for: " + prefix;
-                }
-
-                if (item.path) {
-                    (((item.path as PathRule[]).length) ? item.path as PathRule[] : [item.path as PathRule])
-                        // @ts-expect-error not all the paths return a value, and the errors returned here (and by _validateRegex) are ignored: the rules are never rejected
-                        .map(rule => {
-                            if (!rule.matchDescription) {
-                                return "No matchDescription set";
-                            }
-                            this._validateRegex(rule.match);
-                            this._validateRegex(rule.notMatch);
-                            if (rule.maxLength && !(typeof (rule.maxLength) == "number" && rule.maxLength > 1)) {
-                                return "Not valid maxLength";
-                            }
-
-                            if (rule.minLength && !(typeof (rule.minLength) == "number" && rule.minLength > 1)) {
-                                return "Not valid minLength";
-                            }
-                        });
-
-                }
-
-                return null;
-            });
-
-        const errors = [...prefixesError, ...optionsError].filter(i => i != null);
-
-        errors
-            .map(error => {
-                throw new Error(error);
-            });
-
-        return errors.length === 0;
+        return true;
     };
 
-    _validateRegex = (regex?: string) => {
-        if (regex) {
-            try {
-                new RegExp(regex);
-            } catch (e) {
-                return "Not valid Path regex" + regex;
-            }
-        }
-        return undefined;
-    };
+    override getMonitoredMoreSpecifics = () => this.prefixes.filter(p => !p.ignoreMorespecifics);
 
-    override getMonitoredMoreSpecifics = () => {
-        return this.prefixes.filter(p => !p.ignoreMorespecifics);
-    };
+    override getMonitoredPrefixes = () => this.prefixes;
 
-    override getMonitoredPrefixes = () => {
-        return this.prefixes;
-    };
-
-    override getMonitoredASns = () => {
-        return this.asns;
-    };
+    override getMonitoredASns = () => this.asns;
 
     override save = (content: PrefixList): Promise<void> =>
         new Promise((resolve, reject) => {
-            if (content && typeof (content) === "object" && Object.keys(content).length > 0) {
-                try {
-                    fs.writeFileSync(this.defaultPrefixFile!, yaml.dump(content));
-                    resolve();
-                } catch (error) {
-                    reject(error);
-                }
+            if (this.defaultPrefixFile && Object.keys(content).length > 0) {
+                fs.writeFileSync(this.defaultPrefixFile, yaml.dump(content)); // In case of error, the promise is rejected
+                resolve();
             } else {
                 reject(new Error("Empty or not valid prefix list"));
             }
         });
 
     override retrieve = (): Promise<PrefixList> =>
-        new Promise((resolve, reject) => {
+        new Promise(resolve => {
             const prefixes: Record<string, unknown> = {};
-            const monitorASns: PrefixListOptions["monitorASns"] = {};
+            const monitorASns: NonNullable<PrefixListOptions["monitorASns"]> = {};
 
-            for (let rule of this.prefixes) {
-                const item = JSON.parse(JSON.stringify(rule));
-                prefixes[rule.prefix] = item;
-                item.asn = rule.asn.getValue();
-                delete item.prefix;
-                if (!item.includeMonitors.length) {
-                    delete item.includeMonitors;
-                }
-                if (!item.excludeMonitors.length) {
-                    delete item.excludeMonitors;
-                }
+            for (const {prefix, ...rule} of this.prefixes) {
+                const entries = Object.entries({...rule, asn: rule.asn.getValue()}).filter(
+                    ([key, value]) =>
+                        !(
+                            ["includeMonitors", "excludeMonitors"].includes(key) &&
+                            Array.isArray(value) &&
+                            value.length === 0
+                        )
+                );
+                prefixes[prefix] = JSON.parse(JSON.stringify(Object.fromEntries(entries))); // Don't share the objects
             }
 
-            for (let asnRule of this.asns) {
+            for (const asnRule of this.asns) {
                 monitorASns[asnRule.asn.getValue() as number] = {
                     group: [asnRule.group].flat(),
                     upstreams: asnRule.upstreams ? asnRule.upstreams.numbers : null,
@@ -368,7 +382,7 @@ export default class InputYml extends Input {
                 };
             }
 
-            const options = Object.assign({}, this.options, {monitorASns});
+            const options = {...this.options, monitorASns};
 
             resolve({...prefixes, options} as PrefixList);
         });
