@@ -1,9 +1,13 @@
 import md5 from "md5";
+import type axiosInstance from "redaxios";
+import type {Options, Response} from "redaxios";
 
-const attempts = {};
+export type HttpClient = (params?: Options) => Promise<Response<any>>;
+
+const attempts: Record<string, number> = {};
 const numAttempts = 2;
 
-const retry = function (sendRequest, error, params, key) {
+const retry = function (sendRequest: HttpClient, error: unknown, params: Options, key: string): Promise<Response<any>> {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
             attempts[key] = attempts[key] || 0;
@@ -18,13 +22,13 @@ const retry = function (sendRequest, error, params, key) {
     });
 };
 
-export default function (axios, userAgent) {
-    const sendRequest = params => typeof axios.request === "function" ? axios.request(params) : axios(params);
+export default function (axios: typeof axiosInstance, userAgent?: string): HttpClient {
+    const sendRequest: HttpClient = params => typeof axios.request === "function" ? (axios.request as HttpClient)(params) : axios(params);
 
     return params => {
         const requestParams = params || {};
-        const headers = {
-            ...(requestParams.headers || {})
+        const headers: Record<string, string> = {
+            ...(requestParams.headers as Record<string, string> || {})
         };
 
         if (userAgent && headers["user-agent"] == null && headers["User-Agent"] == null) {

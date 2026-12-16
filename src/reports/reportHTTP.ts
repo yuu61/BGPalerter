@@ -31,12 +31,30 @@
  */
 
 import Report from "./report";
+import type {Options} from "redaxios";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportHTTPParams extends ReportParams {
+    name?: string;
+    method?: string;
+    headers?: Record<string, string>;
+    isTemplateJSON?: boolean;
+    hooks?: Record<string, string>;
+    templates?: Record<string, string>;
+}
 
 export default class ReportHTTP extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportHTTPParams;
+    declare name: string;
+    declare method: string;
+    declare headers: Record<string, string>;
+
+    constructor(channels: string[], params: ReportHTTPParams, env: Env) {
         super(channels, params, env);
 
+        // @ts-expect-error the left side is always used, hence the configured name is ignored
         this.name = "reportHTTP" || this.params.name;
         this.enabled = true;
         this.method = (this.params?.method ?? "post").toLowerCase();
@@ -63,17 +81,17 @@ export default class ReportHTTP extends Report {
         }
     }
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups || {};
 
-        return groups[group] || groups["default"];
+        return groups[group as string] || groups["default"];
     };
 
-    getTemplate = (group, channel, content) => {
+    getTemplate = (group: string | string[], channel: string, content: AlertGroup): string => {
         return this.params.templates[channel] || this.params.templates["default"];
     };
 
-    _sendHTTPMessage = (group, channel, content) => {
+    _sendHTTPMessage = (group: string | string[], channel: string, content: AlertGroup) => {
         const url = this.getUserGroup(group);
         if (url) {
             const context = this.getContext(channel, content);
@@ -90,7 +108,7 @@ export default class ReportHTTP extends Report {
 
             this.axios({
                 url,
-                method: this.method,
+                method: this.method as Options["method"],
                 headers: this.headers,
                 data: (this.params.isTemplateJSON) ? JSON.parse(blob) : blob
             })
@@ -103,7 +121,7 @@ export default class ReportHTTP extends Report {
         }
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

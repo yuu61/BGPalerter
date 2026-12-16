@@ -1,8 +1,13 @@
 import Storage from "../storage";
+import type {StorageParams, StoredItem} from "../storage";
+import type {LoadedConfig} from "../../types";
 import fs from "fs";
 
 export default class StorageFile extends Storage {
-    constructor(params, config) {
+    declare directory: string;
+    declare enabled: boolean;
+
+    constructor(params: StorageParams, config: LoadedConfig) {
         super(params, config);
         this.directory = this.config.volume + (this.params.directory || ".cache/");
         this.enabled = true;
@@ -15,7 +20,7 @@ export default class StorageFile extends Storage {
         }
     };
 
-    _set = (key, value) =>
+    _set = (key: string, value: StoredItem): Promise<unknown> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
                 const file = this.directory + key + ".json";
@@ -30,7 +35,7 @@ export default class StorageFile extends Storage {
             }
         });
 
-    _get = (key) =>
+    _get = (key: string): Promise<StoredItem | null> =>
         new Promise((resolve, reject) => {
             if (this.enabled) {
                 const file = this.directory + key + ".json";

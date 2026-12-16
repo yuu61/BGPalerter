@@ -32,10 +32,61 @@
 
 import axios from "redaxios";
 import axiosEnrich from "../utils/axiosEnrich";
+import type {HttpClient} from "../utils/axiosEnrich";
+import type PubSub from "../utils/pubSub";
+import type RpkiUtils from "../utils/rpkiUtils";
+import type Storage from "../utils/storage";
+import type Input from "../inputs/input";
+import type {AS} from "../model";
+import type {Alert, AlertGroup, BgpMessage, Env, LoadedConfig, Logger, MatchedRule, Message, MonitoredAS, MonitoredPrefix} from "../types";
 
-export default class Monitor {
+export interface MonitorParams {
+    thresholdMinPeers?: number;
+    maxDataSamples?: number;
+    notificationIntervalSeconds?: number;
+}
 
-    constructor(name, channel, params, env, input) {
+// A falsy value means that the alerts are not ready to be sent
+export type SquashedAlerts = string | false | null | undefined;
+
+interface VerboseMatch {
+    matched: MonitoredPrefix;
+    included: boolean;
+}
+
+interface GetMoreSpecificMatches {
+    (prefix: string, includeIgnoredMorespecifics: boolean, verbose: true): VerboseMatch[];
+
+    (prefix: string, includeIgnoredMorespecifics?: boolean, verbose?: false): MonitoredPrefix[];
+}
+
+// M is the type of the messages accepted by the filter method, E is the extra information attached to the alerts
+export default class Monitor<M = any, E = any> {
+
+    declare config: LoadedConfig;
+    declare pubSub: PubSub;
+    declare logger: Logger;
+    declare rpki: RpkiUtils;
+    declare input: Input;
+    declare storage: Storage;
+    declare params: MonitorParams;
+    declare maxDataSamples: number;
+    declare name: string;
+    declare channel: string;
+    declare monitored: unknown;
+    declare axios: HttpClient;
+    declare alerts: Record<string, Alert<M, E>[]>;
+    declare sent: Record<string, number>;
+    declare truncated: Record<string, number>;
+    declare fadeOff: Record<string, number>;
+    declare internalConfig: {
+        notificationInterval: number;
+        checkFadeOffGroups: number;
+        fadeOff: number;
+    };
+    declare _persistStatusTimer: NodeJS.Timeout;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         this.config = env.config;
         this.pubSub = env.pubSub;
         this.logger = env.logger;
@@ -69,28 +120,28 @@ export default class Monitor {
         });
     };
 
-    getPeers = (alerts) => {
+    getPeers = (alerts: Alert<BgpMessage>[]): number => {
         return [...new Set(alerts.map(alert => alert.matchedMessage?.path?.getFirst() ?? alert.matchedMessage.peer))].length;
     };
 
-    updateMonitoredResources = () => {
+    updateMonitoredResources = (): void => {
         throw new Error("The method updateMonitoredResources must be implemented in " + this.name);
     };
 
-    monitor = (message) =>
+    monitor = (message: M): Promise<unknown> =>
         new Promise((resolve, reject) => {
             reject("You must implement a monitor method");
         });
 
-    filter = (message) => {
+    filter = (message: Message): boolean => {
         throw new Error("The method filter must be implemented in " + this.name);
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<M, E>[]): SquashedAlerts => {
         throw new Error("The method squashAlerts must be implemented in " + this.name);
     };
 
-    _squash = (id) => {
+    _squash = (id: string): AlertGroup | undefined => {
 
         const alerts = this.alerts[id] || [];
         if (alerts && alerts.length) {
@@ -102,8 +153,8 @@ export default class Monitor {
                 let latest = -Infinity;
 
                 for (let alert of alerts) {
-                    earliest = Math.min(alert.matchedMessage?.timestamp ?? alert.timestamp, earliest);
-                    latest = Math.max(alert.matchedMessage?.timestamp ?? alert.timestamp, latest);
+                    earliest = Math.min((alert.matchedMessage as BgpMessage)?.timestamp ?? alert.timestamp, earliest);
+                    latest = Math.max((alert.matchedMessage as BgpMessage)?.timestamp ?? alert.timestamp, latest);
                 }
 
                 return {
@@ -120,7 +171,7 @@ export default class Monitor {
         }
     };
 
-    publishAlert = (id, affected, matchedRule, matchedMessage, extra) => {
+    publishAlert = (id: string | number, affected: string | number, matchedRule: MatchedRule, matchedMessage: M, extra: E): boolean => {
         const now = new Date().getTime();
         const context = {
             timestamp: now,
@@ -144,7 +195,7 @@ export default class Monitor {
                 this.alerts[id] = this.alerts[id].slice(-this.maxDataSamples); // Truncate
             }
 
-            this._publishGroupId(id, now);
+            this._publishGroupId(id as string, now);
 
             return true;
         }
@@ -214,7 +265,7 @@ export default class Monitor {
         }
     };
 
-    _publishGroupId = (id, now) => {
+    _publishGroupId = (id: string, now: number) => {
         const group = this._squash(id);
 
         if (group) {
@@ -238,7 +289,7 @@ export default class Monitor {
         }
     };
 
-    _publishOnChannel = (alert) => {
+    _publishOnChannel = (alert: AlertGroup) => {
 
         this.pubSub.publish(this.channel, alert);
         this._persistStatus();
@@ -246,7 +297,7 @@ export default class Monitor {
         return alert;
     };
 
-    getMonitoredAsMatch = (originAS) => {
+    getMonitoredAsMatch = (originAS: AS): MonitoredAS | null => {
         const monitored = this.input.getMonitoredASns();
 
         for (let m of monitored) {
@@ -258,8 +309,8 @@ export default class Monitor {
         return null;
     };
 
-    _filterMatched = (verbose) => {
-        return matched => {
+    _filterMatched = (verbose: boolean) => {
+        return (matched: MonitoredPrefix): VerboseMatch | MonitoredPrefix | null => {
             if (matched) {
                 const included = matched.includeMonitors.length > 0
                     ? matched.includeMonitors.includes(this.name)
@@ -279,7 +330,7 @@ export default class Monitor {
         };
     };
 
-    getMoreSpecificMatches = (prefix, includeIgnoredMorespecifics, verbose) => {
+    getMoreSpecificMatches: GetMoreSpecificMatches = (prefix: string, includeIgnoredMorespecifics?: boolean, verbose?: boolean): any[] => {
         return this.input.getMoreSpecificMatches(prefix, includeIgnoredMorespecifics)
             .map(this._filterMatched(verbose))
             .filter(i => !!i);

@@ -33,10 +33,27 @@
 import Report from "./report";
 import syslog from "syslog-client";
 import os from "os";
+import type {Client, ClientOptions} from "syslog-client";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportSyslogParams extends ReportParams {
+    host: string;
+    port: number;
+    transport?: "tcp" | "udp";
+    templates: Record<string, string>;
+}
 
 export default class ReportSyslog extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportSyslogParams;
+    declare client: Client | null;
+    declare connected: boolean;
+    declare connecting: Promise<boolean> | null;
+    declare host: string;
+    declare options: ClientOptions;
+
+    constructor(channels: string[], params: ReportSyslogParams, env: Env) {
         super(channels, params, env);
         this.client = null;
         this.connected = false;
@@ -49,7 +66,7 @@ export default class ReportSyslog extends Report {
         };
     }
 
-    _getMessage = (channel, content) => {
+    _getMessage = (channel: string, content: AlertGroup) => {
         return this.parseTemplate(this.params.templates[channel] || this.params.templates["default"], this.getContext(channel, content));
     };
 
@@ -90,7 +107,7 @@ export default class ReportSyslog extends Report {
         return this.connecting;
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
         return this._connectToSyslog()
             .then(() => {
                 const message = this._getMessage(channel, content);

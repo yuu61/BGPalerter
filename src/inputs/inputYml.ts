@@ -36,10 +36,18 @@ import fs from "fs";
 import Input from "./input";
 import ipUtils from "ip-sub";
 import {AS} from "../model";
+import type {Env, MonitoredAS, MonitoredPrefix, PathRule, PrefixList, PrefixListOptions} from "../types";
 
 export default class InputYml extends Input {
 
-    constructor(env) {
+    declare options: PrefixListOptions;
+    declare watcherSet: boolean;
+    declare defaultPrefixFile: string;
+    declare _watchedPrefixFile: string | null;
+    declare _prefixFileWatcher: (() => void) | null;
+    declare _watchPrefixFileTimer: NodeJS.Timeout;
+
+    constructor(env: Env) {
         super(env);
         this.prefixes = [];
         this.asns = [];
@@ -53,7 +61,7 @@ export default class InputYml extends Input {
         }
     };
 
-    loadPrefixes = () => {
+    loadPrefixes = (): Promise<unknown> => {
         this.defaultPrefixFile = this.config.volume + this.config.monitoredPrefixesFiles[0];
         if (!fs.existsSync(this.defaultPrefixFile)) {
             return this.generate()
@@ -63,7 +71,7 @@ export default class InputYml extends Input {
         return this._loadPrefixes();
     };
 
-    _watchPrefixFile = (file) => {
+    _watchPrefixFile = (file: string) => {
         if (!this.watcherSet) {
             this.watcherSet = true;
             this._watchedPrefixFile = file;
@@ -101,16 +109,16 @@ export default class InputYml extends Input {
 
     _loadPrefixes = () =>
         new Promise((resolve, reject) => {
-            const uniquePrefixes = {};
-            const uniqueAsns = {};
-            let newPrefixList = [];
-            let newAsList = [];
+            const uniquePrefixes: Record<string, boolean> = {};
+            const uniqueAsns: Record<string, boolean> = {};
+            let newPrefixList: MonitoredPrefix[] = [];
+            let newAsList: MonitoredAS[] = [];
 
             for (let prefixesFile of this.config.monitoredPrefixesFiles) {
 
                 const file = this.config.volume + prefixesFile;
-                let monitoredPrefixesFile = {};
-                let fileContent;
+                let monitoredPrefixesFile = {} as PrefixList;
+                let fileContent: string;
 
                 if (fs.existsSync(file)) {
                     fileContent = fs.readFileSync(file, "utf8");
@@ -144,7 +152,7 @@ export default class InputYml extends Input {
                                         const item = Object.assign({
                                             asn: new AS(asn),
                                             group: ["default"]
-                                        }, monitoredPrefixesFile.options.monitorASns[asn]);
+                                        }, monitoredPrefixesFile.options.monitorASns[asn]) as any;
 
                                         if (item.upstreams && item.upstreams.length) {
                                             item.upstreams = new AS(item.upstreams);
@@ -153,7 +161,7 @@ export default class InputYml extends Input {
                                             item.downstreams = new AS(item.downstreams);
                                         }
 
-                                        return item;
+                                        return item as MonitoredAS;
                                     });
 
                                 newAsList = newAsList.concat(newAsnSet);
@@ -169,7 +177,7 @@ export default class InputYml extends Input {
                                     return;
                                 }
                                 uniquePrefixes[i] = true;
-                                monitoredPrefixesFile[i].asn = new AS(monitoredPrefixesFile[i].asn);
+                                (monitoredPrefixesFile[i] as unknown as MonitoredPrefix).asn = new AS(monitoredPrefixesFile[i].asn);
 
                                 return Object.assign({
                                     prefix: i,
@@ -177,7 +185,7 @@ export default class InputYml extends Input {
                                     ignore: false,
                                     excludeMonitors: [],
                                     includeMonitors: []
-                                }, monitoredPrefixesFile[i]);
+                                }, monitoredPrefixesFile[i]) as unknown as MonitoredPrefix;
                             })
                             .filter(i => i !== null);
 
@@ -197,9 +205,9 @@ export default class InputYml extends Input {
             resolve(true);
         });
 
-    validate = (fileContent) => {
-        let prefixesError = [];
-        let optionsError = [];
+    validate = (fileContent: PrefixList): boolean => {
+        let prefixesError: string[] = [];
+        let optionsError: string[] = [];
 
         const options = fileContent.options;
 
@@ -225,7 +233,7 @@ export default class InputYml extends Input {
             .filter(i => i !== "options")
             .map(prefix => {
                 const item = fileContent[prefix];
-                let asns;
+                let asns: (number | string)[];
 
                 if (!prefix || !ipUtils.isValidPrefix(prefix)) {
                     return "Not a valid prefix: " + prefix;
@@ -236,7 +244,7 @@ export default class InputYml extends Input {
                     item.asn = item.asn || 0;
                 }
                 if (["string", "number"].includes(typeof (item.asn))) {
-                    asns = [item.asn];
+                    asns = [item.asn as number | string];
                 } else if (item.asn instanceof Array) {
                     asns = item.asn;
                 } else {
@@ -274,7 +282,7 @@ export default class InputYml extends Input {
                 }
 
                 if (item.path) {
-                    ((item.path.length) ? item.path : [item.path])
+                    (((item.path as PathRule[]).length) ? item.path as PathRule[] : [item.path as PathRule])
                         .map(rule => {
                             if (!rule.matchDescription) {
                                 return "No matchDescription set";
@@ -305,7 +313,7 @@ export default class InputYml extends Input {
         return errors.length === 0;
     };
 
-    _validateRegex = (regex) => {
+    _validateRegex = (regex: string) => {
         if (regex) {
             try {
                 new RegExp(regex);
@@ -328,7 +336,7 @@ export default class InputYml extends Input {
         return this.asns;
     };
 
-    save = (content) =>
+    save = (content: PrefixList): Promise<void> =>
         new Promise((resolve, reject) => {
             if (content && typeof (content) === "object" && Object.keys(content).length > 0) {
                 try {
@@ -342,10 +350,10 @@ export default class InputYml extends Input {
             }
         });
 
-    retrieve = () =>
+    retrieve = (): Promise<PrefixList> =>
         new Promise((resolve, reject) => {
-            const prefixes = {};
-            const monitorASns = {};
+            const prefixes: Record<string, unknown> = {};
+            const monitorASns: PrefixListOptions["monitorASns"] = {};
 
             for (let rule of this.prefixes) {
                 const item = JSON.parse(JSON.stringify(rule));
@@ -361,7 +369,7 @@ export default class InputYml extends Input {
             }
 
             for (let asnRule of this.asns) {
-                monitorASns[asnRule.asn.getValue()] = {
+                monitorASns[asnRule.asn.getValue() as number] = {
                     group: [asnRule.group].flat(),
                     upstreams: asnRule.upstreams ? asnRule.upstreams.numbers : null,
                     downstreams: asnRule.downstreams ? asnRule.downstreams.numbers : null
@@ -370,6 +378,6 @@ export default class InputYml extends Input {
 
             const options = Object.assign({}, this.options, {monitorASns});
 
-            resolve({...prefixes, options});
+            resolve({...prefixes, options} as PrefixList);
         });
 }

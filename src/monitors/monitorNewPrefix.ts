@@ -32,10 +32,15 @@
 
 import Monitor from "./monitor";
 import ipUtils from "ip-sub";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Announcement, Env, Message} from "../types";
 
-export default class MonitorNewPrefix extends Monitor {
+export default class MonitorNewPrefix extends Monitor<Announcement> {
 
-    constructor(name, channel, params, env, input) {
+    declare thresholdMinPeers: number;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
         this.updateMonitoredResources();
@@ -45,11 +50,11 @@ export default class MonitorNewPrefix extends Monitor {
         this.monitored = this.input.getMonitoredMoreSpecifics();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement>[]) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -62,7 +67,7 @@ export default class MonitorNewPrefix extends Monitor {
         return false;
     };
 
-    monitor = (message) => {
+    monitor = (message: Announcement) => {
 
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);

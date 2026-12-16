@@ -1,13 +1,15 @@
 export class Path {
-    constructor(listAS) {
+    declare value: AS[];
+
+    constructor(listAS: AS[]) {
         this.value = listAS;
     };
 
-    getFirst() {
+    getFirst(): AS | null {
         return this.value[0] ?? null;
     };
 
-    getLast() {
+    getLast(): AS | null {
         return this.value[this.value.length - 1] ?? null;
     };
 
@@ -27,7 +29,7 @@ export class Path {
         return this.getValues();
     };
 
-    _hasLoop(arr) {
+    _hasLoop(arr: number[]): boolean {
         const seen = new Set();
         for (let i = 0; i < arr.length; i++) {
             if (seen.has(arr[i]) && arr[i] !== arr[i - 1]) {
@@ -39,11 +41,11 @@ export class Path {
         return false;
     }
 
-    getSimplePath() {
+    getSimplePath(): number[] {
         return this.value.map(i => i.numbers?.[0]).flat();
     }
 
-    getNeighbors(of) {
+    getNeighbors(of: AS): [AS | null, AS | null] {
         const simplePath = this.getSimplePath();
 
         if (this._hasLoop(simplePath)) { // Skip BGP loops
@@ -66,30 +68,34 @@ export class Path {
         }
     };
 
-    includes(asn) {
+    includes(asn: AS): boolean {
         return this.value.some(i => i.includes(asn));
     };
 }
 
 export class AS {
-    static _instances = {};
+    static _instances: Record<string, AS> = {};
 
-    constructor(numbers) {
+    declare numbers: number[];
+    declare ASset: boolean;
+    declare _valid: boolean | null;
+
+    constructor(numbers: number | string | (number | string)[]) {
         this.numbers = null;
         this.ASset = false;
         this._valid = null;
 
         if (["string", "number"].includes(typeof (numbers))) {
-            this.numbers = [numbers];
+            this.numbers = [numbers as number];
         } else if (numbers instanceof Array && numbers.length) {
             if (numbers.length > 1) {
                 this.ASset = true;
             }
-            this.numbers = numbers;
+            this.numbers = numbers as number[];
         }
 
         if (this.isValid()) {
-            this.numbers = this.numbers.map(i => parseInt(i));
+            this.numbers = this.numbers.map(i => parseInt(i as unknown as string));
 
             const key = this.numbers.join("-");
             if (!!AS._instances[key]) {
@@ -102,11 +108,11 @@ export class AS {
         }
     }
 
-    getId() {
+    getId(): number | string {
         return (this.numbers.length === 1) ? this.numbers[0] : this.numbers.sort().join("-");
     };
 
-    isValid() {
+    isValid(): boolean {
         if (this._valid === null) {
             this._valid = this.numbers &&
                 this.numbers.length > 0 &&
@@ -114,7 +120,7 @@ export class AS {
                     .every(asn => {
 
                         try {
-                            const intAsn = parseInt(asn);
+                            const intAsn = parseInt(asn as unknown as string);
                             if (intAsn != asn) {
                                 return false;
                             }
@@ -125,13 +131,13 @@ export class AS {
 
                         return asn >= 0 && asn <= 4294967295;
                     }) &&
-                [...new Set(this.numbers.map(i => parseInt(i)))].length === this.numbers.length;
+                [...new Set(this.numbers.map(i => parseInt(i as unknown as string)))].length === this.numbers.length;
         }
 
         return this._valid;
     };
 
-    includes(ASn) {
+    includes(ASn: AS): boolean {
         return ASn.numbers.every(i => this.numbers.includes(i));
     };
 
@@ -139,7 +145,7 @@ export class AS {
         return this.ASset;
     };
 
-    getValue() {
+    getValue(): number | number[] {
         return (this.numbers.length > 1) ? this.numbers : this.numbers[0];
     };
 

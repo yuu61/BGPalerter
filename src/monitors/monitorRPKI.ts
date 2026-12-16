@@ -31,10 +31,37 @@
  */
 
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type {Metadata, Vrp} from "rpki-validator";
+import type Input from "../inputs/input";
+import type {RpkiResult} from "../utils/rpkiUtils";
+import type {Alert, Announcement, Env, MatchedRule, Message} from "../types";
 
-export default class MonitorRPKI extends Monitor {
+export interface MonitorRPKIParams extends MonitorParams {
+    checkUncovered?: boolean;
+    checkDisappearing?: boolean;
+    cacheValidPrefixesSeconds?: number;
+}
 
-    constructor(name, channel, params, env, input) {
+interface RpkiExtra {
+    rpkiMetadata: Metadata;
+    covering: Vrp[] | null;
+    valid: boolean | null;
+    subType: "rpki-disappear" | "rpki-unknown" | "rpki-invalid";
+    roaDisappeared?: boolean;
+}
+
+export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
+
+    declare params: MonitorRPKIParams;
+    declare thresholdMinPeers: number;
+    declare cacheValidPrefixesMs: number;
+    declare seenRpkiValidAnnouncementsKey: string;
+    declare seenRpkiValidAnnouncements: Record<string, { date: number, rpkiValid: boolean }>;
+    declare seenRpkiValidAnnouncementsTimer: NodeJS.Timeout;
+    declare queue: unknown[];
+
+    constructor(name: string, channel: string, params: MonitorRPKIParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
 
         this.rpki = env.rpki;
@@ -66,11 +93,11 @@ export default class MonitorRPKI extends Monitor {
         this.monitored = this.input.getMonitoredASns();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement, RpkiExtra>[]) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -90,7 +117,7 @@ export default class MonitorRPKI extends Monitor {
         }
     };
 
-    _validate = (result, message, matchedRule) => {
+    _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         const prefix = result.prefix;
         const origin = result.origin.getValue();
         if (result && !this.rpki.getStatus().stale) {
@@ -164,11 +191,11 @@ export default class MonitorRPKI extends Monitor {
         }
     };
 
-    validate = (message, matchedRule) => {
+    validate = (message: Announcement, matchedRule: MatchedRule) => {
         this.rpki.addToValidationQueue(message, matchedRule, this._validate);
     };
 
-    monitor = (message) => {
+    monitor = (message: Announcement) => {
         try {
             const messageOrigin = message.originAS;
             const prefix = message.prefix;

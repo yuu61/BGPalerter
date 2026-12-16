@@ -1,12 +1,12 @@
 import yaml from "js-yaml";
 
 // Like yaml.load, but returns undefined for empty/comment-only input (js-yaml >= 5 throws)
-export const loadYaml = (content) => {
+export const loadYaml = <T = any>(content: string): T | undefined => {
     const documents = yaml.loadAll(content);
 
     if (documents.length > 1) {
         throw new Error("expected a single document in the stream, but found more");
     }
 
-    return documents[0];
+    return documents[0] as T | undefined;
 };

@@ -31,10 +31,13 @@
  */
 
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Env, Message, SoftwareUpdate} from "../types";
 
-export default class MonitorSwUpdates extends Monitor {
+export default class MonitorSwUpdates extends Monitor<SoftwareUpdate> {
 
-    constructor(name, channel, params, env, input) {
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
     };
 
@@ -42,17 +45,17 @@ export default class MonitorSwUpdates extends Monitor {
         // nothing
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is SoftwareUpdate => {
         return message.type === "software-update";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<SoftwareUpdate>[]) => {
         const message = alerts[0].matchedMessage;
 
         return `A new version of BGPalerter is available. Current version: ${message.currentVersion} new version: ${message.newVersion}. Please, go to: ${message.repo}`;
     };
 
-    monitor = (message) =>
+    monitor = (message: SoftwareUpdate) =>
         new Promise((resolve, reject) => {
 
             this.publishAlert("software-update",

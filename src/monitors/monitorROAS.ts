@@ -5,8 +5,50 @@ import {AS} from "../model";
 import moment from "moment";
 import ipUtils from "ip-sub";
 import batchPromises from "batch-promises";
+import type {Metadata, ExpiringElement, Vrp} from "rpki-validator";
+import type {MonitorParams} from "./monitor";
+import type {VrpDiff} from "../utils/rpkiDiffingTool";
+import type Input from "../inputs/input";
+import type {Alert, Env, Message, MonitoredAS, MonitoredPrefix} from "../types";
 
-const getTaToleranceDict = (tolerance) => {
+// For each trust anchor, the tolerated percentage of deleted or expiring ROAs
+type Tolerance = Record<string, number>;
+
+export interface MonitorROASParams extends MonitorParams {
+    enableDiffAlerts?: boolean;
+    enableExpirationAlerts?: boolean;
+    enableExpirationCheckTA?: boolean;
+    enableDeletedCheckTA?: boolean;
+    enableAdvancedRpkiStats?: boolean;
+    diffEverySeconds?: number;
+    checkTaEverySeconds?: number;
+    roaExpirationAlertHours?: number;
+    checkOnlyASns?: boolean;
+    toleranceExpiredRoasTA?: number | Tolerance;
+    toleranceDeletedRoasTA?: number | Tolerance;
+}
+
+interface ExpiringItems {
+    type?: "roa" | "chain";
+    expiring?: string[];
+}
+
+interface RoasExtra extends ExpiringItems {
+    subType: "ta-malfunction" | "ta-expire" | "roa-expire" | "roa-diff";
+    rpkiMetadata: Metadata;
+    ta?: string;
+    diff?: string[];
+    vrps?: Vrp[];
+    roaExpirationHours?: number;
+    vrpCount?: number;
+    vrpCountBefore?: number;
+    vrpCountAfter?: number;
+    disappearedPercentage?: number;
+    expiredPercentage?: number;
+    expiringVrps?: number;
+}
+
+const getTaToleranceDict = (tolerance: number | Tolerance): Tolerance => {
     if (typeof (tolerance) === "number") {
         return {
             ripe: tolerance,
@@ -20,9 +62,30 @@ const getTaToleranceDict = (tolerance) => {
     return tolerance;
 };
 
-export default class MonitorROAS extends Monitor {
+export default class MonitorROAS extends Monitor<string, RoasExtra> { // The matched message is directly the text of the alert
 
-    constructor(name, channel, params, env, input) {
+    declare params: MonitorROASParams;
+    declare monitored: {
+        asns: MonitoredAS[];
+        prefixes: MonitoredPrefix[];
+    };
+    declare enableDiffAlerts: boolean;
+    declare enableExpirationAlerts: boolean;
+    declare enableExpirationCheckTA: boolean;
+    declare enableDeletedCheckTA: boolean;
+    declare enableAdvancedRpkiStats: boolean;
+    declare diffEverySeconds: number;
+    declare checkExpirationVrpsEverySeconds: number;
+    declare checkTaEverySeconds: number;
+    declare roaExpirationAlertHours: number;
+    declare checkOnlyASns: boolean;
+    declare toleranceExpiredRoasTA: Tolerance;
+    declare toleranceDeletedRoasTA: Tolerance;
+    declare timesDeletedTAs: Record<string, number>;
+    declare seenTAs: Record<string, boolean>;
+    declare _oldVrps: Vrp[];
+
+    constructor(name: string, channel: string, params: MonitorROASParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.logger = env.logger;
         this.rpki = env.rpki;
@@ -58,7 +121,7 @@ export default class MonitorROAS extends Monitor {
         this._enablePeriodicCheck(this.enableExpirationCheckTA, this._checkExpirationTAs, this.checkTaEverySeconds); // Check for TA malfunctions for too many expiring roas
     };
 
-    _enablePeriodicCheck = (condition, checkFunction, seconds) => {
+    _enablePeriodicCheck = (condition: boolean, checkFunction: () => void, seconds: number) => {
         if (condition) {
             if (!global.EXTERNAL_ROA_EXPIRATION_TEST) {
                 setTimeout(() => this._skipIfStaleVrps(checkFunction), 30 * 1000); // Initial run
@@ -67,14 +130,14 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _skipIfStaleVrps = (callback) => {
+    _skipIfStaleVrps = (callback: () => void) => {
         if (!this.rpki.getStatus().stale) {
             callback();
         }
     };
 
-    _calculateSizes = (vrps) => {
-        const times = {};
+    _calculateSizes = (vrps: Vrp[]) => {
+        const times: Record<string, number> = {};
 
         for (let ta in this.seenTAs) {
             times[ta] = 0;
@@ -212,10 +275,10 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _getExpiringItems = (vrps) => {
+    _getExpiringItems = (vrps: Vrp[]): Promise<ExpiringItems> => {
 
         if (this.enableAdvancedRpkiStats) {
-            const uniqItems = {};
+            const uniqItems: Record<string, ExpiringElement> = {};
             const items = vrps.slice(0, 40).filter(vrp => vrp && vrp?.expires);
 
             return batchPromises(1, items, vrp => {
@@ -242,8 +305,8 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _checkExpirationPrefixes = (vrps, metadata, roaExpirationAlertHours) => {
-        let alerts = [];
+    _checkExpirationPrefixes = (vrps: Vrp[], metadata: Metadata, roaExpirationAlertHours: number): Promise<string[]> => {
+        let alerts: string[] = [];
 
         return Promise.all([...new Set(vrps.map(i => i.prefix))]
             .map(prefix => {
@@ -290,9 +353,9 @@ export default class MonitorROAS extends Monitor {
             .then(() => alerts);
     };
 
-    _checkExpirationAs = (vrps, asn, sent, metadata, roaExpirationAlertHours) => {
+    _checkExpirationAs = (vrps: Vrp[], asn: number | number[], sent: string[], metadata: Metadata, roaExpirationAlertHours: number) => {
         try {
-            let alerts = [];
+            let alerts: string[] = [];
             const impactedASes = [...new Set(vrps.map(i => i.asn))];
             const matchedRules = impactedASes.map(asn => this.getMonitoredAsMatch(new AS(asn)));
 
@@ -357,7 +420,7 @@ export default class MonitorROAS extends Monitor {
 
                 const prefixesIn = this.monitored.prefixes.map(i => i.prefix);
                 const asns = this.monitored.asns.map(i => i.asn.getValue());
-                let alerts = [];
+                let alerts: string[] = [];
                 if (!this.checkOnlyASns) {
                     alerts = this._diffVrpsPrefixes(this._oldVrps, newVrps, prefixesIn);
                 }
@@ -372,10 +435,10 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _diffVrpsPrefixes = (oldVrps, newVrps, prefixesIn) => {
+    _diffVrpsPrefixes = (oldVrps: Vrp[], newVrps: Vrp[], prefixesIn: string[]) => {
         try {
             const roaDiff = diff(oldVrps, newVrps, [], prefixesIn);
-            let alerts = [];
+            let alerts: string[] = [];
 
             if (roaDiff && roaDiff.length) { // Differences found
                 for (let prefix of [...new Set(roaDiff.map(i => i.prefix))]) {
@@ -414,10 +477,10 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _diffVrpsAs = (oldVrps, newVrps, asn, sent) => {
+    _diffVrpsAs = (oldVrps: Vrp[], newVrps: Vrp[], asn: number | number[], sent: string[]) => {
         try {
             const roaDiff = diff(oldVrps, newVrps, asn, []);
-            let alerts = [];
+            let alerts: string[] = [];
 
             if (roaDiff && roaDiff.length) { // Differences found
 
@@ -455,7 +518,7 @@ export default class MonitorROAS extends Monitor {
         }
     };
 
-    _roaToString = (roa) => {
+    _roaToString = (roa: Vrp & Partial<VrpDiff>) => {
         if (roa.status) {
             return `${roa.status} <${roa.prefix}, ${roa.asn}, ${roa.maxLength}, ${roa.ta || ""}>`;
         } else {
@@ -470,13 +533,13 @@ export default class MonitorROAS extends Monitor {
         };
     };
 
-    filter = (message) => false;
+    filter = (message: Message) => false;
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<string, RoasExtra>[]) => {
         return (alerts[0]) ? alerts[0].matchedMessage : false;
     };
 
-    monitor = (message) => {
+    monitor = (message: unknown) => {
         return Promise.resolve(true);
     };
 }

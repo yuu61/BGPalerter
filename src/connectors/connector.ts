@@ -33,10 +33,38 @@
 import axios from "redaxios";
 import axiosEnrich from "../utils/axiosEnrich";
 import ipUtils from "ip-sub";
+import type {HttpClient} from "../utils/axiosEnrich";
+import type PubSub from "../utils/pubSub";
+import type Input from "../inputs/input";
+import type {Env, LoadedConfig, Logger, Message} from "../types";
+
+export interface ConnectorParams {
+    blacklistSources?: (string | number)[] | null;
+}
+
+type MessageCallback = (message: any) => void;
+
+interface Filters {
+    asns: number[];
+    prefixes: string[];
+}
 
 export default class Connector {
 
-    constructor(name, params, env) {
+    declare version: string;
+    declare config: LoadedConfig;
+    declare logger: Logger;
+    declare pubSub: PubSub;
+    declare params: ConnectorParams;
+    declare name: string;
+    declare connected?: boolean;
+    declare messageCallback: MessageCallback | null;
+    declare connectCallback: ((message: string) => void) | null;
+    declare errorCallback: ((error: unknown) => void) | null;
+    declare disconnectCallback: ((message?: string) => void) | null;
+    declare axios: HttpClient;
+
+    constructor(name: string, params: ConnectorParams, env: Env) {
         this.version = env.version;
         this.config = env.config;
         this.logger = env.logger;
@@ -51,20 +79,20 @@ export default class Connector {
         this.axios = axiosEnrich(axios, `${env.clientId}/${env.version}`);
     }
 
-    static transform = (message) => {
+    static transform = (message: any): Message[] | undefined => {
         throw new Error("The method transform (STATIC) MUST be implemented");
     };
 
-    _parseFilters = (callback) => {
+    _parseFilters = (callback: MessageCallback): MessageCallback | null => {
         const {blacklistSources = []} = this.params;
 
         if (blacklistSources) {
-            const filters = {
-                asns: blacklistSources.filter(i => Number.isInteger(i)),
-                prefixes: blacklistSources.filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i)).map(i => ipUtils.toPrefix(i))
+            const filters: Filters = {
+                asns: blacklistSources.filter(i => Number.isInteger(i)) as number[],
+                prefixes: (blacklistSources as string[]).filter(i => ipUtils.isValidPrefix(i) || ipUtils.isValidIP(i)).map(i => ipUtils.toPrefix(i))
             };
 
-            const generateCallback = (filters, callback) => {
+            const generateCallback = (filters: Filters, callback: MessageCallback): MessageCallback => {
                 return (message) => {
                     const {data} = message;
 
@@ -86,44 +114,44 @@ export default class Connector {
         }
     };
 
-    connect = () =>
+    connect = (): Promise<unknown> =>
         new Promise((resolve, reject) => reject(new Error("The method connect MUST be implemented")));
 
-    _error = (error) => {
+    _error = (error: unknown) => {
         if (this.errorCallback) {
             this.errorCallback(error);
         }
     };
 
-    subscribe = (input) => {
+    subscribe = (input: Input): Promise<unknown> | void => {
         throw new Error("The method subscribe MUST be implemented");
     };
 
-    _disconnect = (message) => {
+    _disconnect = (message?: string) => {
         this.connected = false;
         if (this.disconnectCallback) {
             this.disconnectCallback(message);
         }
     };
 
-    _message = (message) => {
+    _message = (message: unknown) => {
         if (this.messageCallback) {
             this.messageCallback(message);
         }
     };
 
-    _connect = (message) => {
+    _connect = (message: string) => {
         this.connected = true;
         if (this.connectCallback) {
             this.connectCallback(message);
         }
     };
 
-    onConnect = (callback) => {
+    onConnect = (callback: (message: string) => void) => {
         this.connectCallback = callback;
     };
 
-    onMessage = (callback) => {
+    onMessage = (callback: MessageCallback) => {
         const filterCallback = this._parseFilters(callback);
 
         if (filterCallback) {
@@ -133,15 +161,15 @@ export default class Connector {
         }
     };
 
-    onError = (callback) => {
+    onError = (callback: (error: unknown) => void) => {
         this.errorCallback = callback;
     };
 
-    onDisconnect = (callback) => {
+    onDisconnect = (callback: (message?: string) => void) => {
         this.disconnectCallback = callback;
     };
 
-    disconnect = () => {
+    disconnect = (): void => {
         throw new Error("The method disconnect MUST be implemented");
     };
 }

@@ -32,10 +32,20 @@
 
 import Uptime from "./uptime";
 import env from "../env";
+import type {Options} from "redaxios";
+import type ConnectorFactory from "../connectorFactory";
+
+export interface UptimeHealthcheckParams {
+    url: string;
+    intervalSeconds: number;
+    method?: "get" | "post";
+}
 
 export default class UptimeHealthcheck extends Uptime {
 
-    constructor(connectors, params) {
+    declare params: UptimeHealthcheckParams;
+
+    constructor(connectors: ConnectorFactory, params: UptimeHealthcheckParams) {
         super(connectors, params);
 
         setInterval(this.check, params.intervalSeconds * 1000);
@@ -46,7 +56,7 @@ export default class UptimeHealthcheck extends Uptime {
         const status = this.getCurrentStatus();
 
         if (status.warning === false) {
-            const query = {
+            const query: Options = {
                 url: this.params.url,
                 method,
                 responseType: "json"

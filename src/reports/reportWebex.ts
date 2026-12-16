@@ -31,10 +31,18 @@
  */
 
 import Report from "./report";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportWebexParams extends ReportParams {
+    hooks?: Record<string, string>;
+}
 
 export default class ReportWebex extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportWebexParams;
+
+    constructor(channels: string[], params: ReportWebexParams, env: Env) {
         super(channels, params, env);
 
 
@@ -47,13 +55,13 @@ export default class ReportWebex extends Report {
         }
     };
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups;
 
-        return groups[group] || groups["default"];
+        return groups[group as string] || groups["default"];
     };
 
-    _sendWebexMessage = (url, message, content) => {
+    _sendWebexMessage = (url: string, message: string, content: AlertGroup) => {
         this.logger.log({
             level: "info",
             message: `[reportWebex] sending report to: ${url}`
@@ -62,6 +70,7 @@ export default class ReportWebex extends Report {
         this.axios({
             url,
             method: "POST",
+            // @ts-expect-error typo of responseType, this value is ignored
             resposnseType: "json",
             data: {
                 markdown: `**${message}**: ${content.message}`
@@ -75,7 +84,7 @@ export default class ReportWebex extends Report {
             });
     };
 
-    report = (message, content) => {
+    report = (message: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

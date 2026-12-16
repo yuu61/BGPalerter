@@ -32,6 +32,7 @@
 
 import fs from "fs";
 import path from "path";
+import type {Logger} from "../../types";
 
 const templateHijack = "${summary}\n\
 \n\
@@ -134,7 +135,9 @@ const defaultTemplate = "${summary}";
 
 export default class emailTemplates {
 
-    constructor(logger) {
+    declare indexedFiles: Record<string, string>;
+
+    constructor(logger: Logger) {
         const directory = "src/reports/email_templates/";
         const templateFiles = [
             {
@@ -197,7 +200,7 @@ export default class emailTemplates {
             });
     }
 
-    getTemplate = (channel) => {
+    getTemplate = (channel: string) => {
         return this.indexedFiles[channel] || defaultTemplate;
     };
 

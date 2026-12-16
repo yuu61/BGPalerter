@@ -31,10 +31,21 @@
  */
 
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Announcement, Env, Message} from "../types";
 
-export default class MonitorAS extends Monitor {
+export interface MonitorASParams extends MonitorParams {
+    skipPrefixMatch?: boolean;
+}
 
-    constructor(name, channel, params, env, input) {
+export default class MonitorAS extends Monitor<Announcement> {
+
+    declare params: MonitorASParams;
+    declare thresholdMinPeers: number;
+    declare skipPrefixMatch: boolean;
+
+    constructor(name: string, channel: string, params: MonitorASParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 3;
         this.skipPrefixMatch = !!params?.skipPrefixMatch;
@@ -45,14 +56,14 @@ export default class MonitorAS extends Monitor {
         // nothing
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement>[]) => {
         const matchedMessages = alerts.map(alert => alert.matchedMessage);
-        const matchPerPrefix = {};
-        const prefixesOut = [];
+        const matchPerPrefix: Record<string, string[]> = {};
+        const prefixesOut: string[] = [];
 
         for (let m of matchedMessages) { // Get the number of peers that triggered the alert for each prefix
             matchPerPrefix[m.prefix] = matchPerPrefix[m.prefix] || [];
@@ -75,7 +86,7 @@ export default class MonitorAS extends Monitor {
         return false;
     };
 
-    monitor = (message) =>
+    monitor = (message: Announcement) =>
         new Promise((resolve, reject) => {
 
             const messageOrigin = message.originAS;

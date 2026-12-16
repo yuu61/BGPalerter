@@ -31,10 +31,25 @@
  */
 
 import Report from "./report";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportAlertaParams extends ReportParams {
+    urls?: Record<string, string>;
+    key?: string;
+    token?: string;
+    severity?: Record<string, string>;
+    resourceTemplates?: Record<string, string>;
+    resource_templates?: unknown; // No longer supported
+}
 
 export default class ReportAlerta extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportAlertaParams;
+    declare environment: string;
+    declare headers: Record<string, string>;
+
+    constructor(channels: string[], params: ReportAlertaParams, env: Env) {
         super(channels, params, env);
 
         this.environment = env.config.environment;
@@ -57,7 +72,7 @@ export default class ReportAlerta extends Report {
 
     }
 
-    _createAlertaAlert = (url, channel, content) => {
+    _createAlertaAlert = (url: string, channel: string, content: AlertGroup) => {
 
         const severity = (this.params && this.params.severity && this.params.severity[channel])
             ? this.params.severity[channel]
@@ -93,13 +108,13 @@ export default class ReportAlerta extends Report {
             });
     };
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string => {
         const groups = this.params.urls || this.params.userGroups;
 
-        return groups[group] || groups["default"];
+        return groups[group as string] || groups["default"];
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

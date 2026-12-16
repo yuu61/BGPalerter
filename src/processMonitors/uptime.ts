@@ -33,10 +33,16 @@
 import axios from "redaxios";
 import env from "../env";
 import axiosEnrich from "../utils/axiosEnrich";
+import type {HttpClient} from "../utils/axiosEnrich";
+import type ConnectorFactory from "../connectorFactory";
 
 export default class Uptime {
 
-    constructor(connectors, params) {
+    declare connectors: ConnectorFactory;
+    declare params: unknown;
+    declare axios: HttpClient;
+
+    constructor(connectors: ConnectorFactory, params: unknown) {
         this.connectors = connectors;
         this.params = params;
 

@@ -31,10 +31,21 @@
  */
 
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Announcement, Env, Message, MonitoredAS} from "../types";
 
-export default class MonitorPathNeighbors extends Monitor {
+interface NeighborExtra {
+    side: "upstream" | "downstream";
+    neighbor: number | string;
+}
 
-    constructor(name, channel, params, env, input) {
+export default class MonitorPathNeighbors extends Monitor<Announcement, NeighborExtra> {
+
+    declare monitored: MonitoredAS[];
+    declare thresholdMinPeers: number;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 0;
         this.updateMonitoredResources();
@@ -44,11 +55,11 @@ export default class MonitorPathNeighbors extends Monitor {
         this.monitored = this.input.getMonitoredASns();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement" && this.monitored.some(i => message.path.includes(i.asn));
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement, NeighborExtra>[]) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -62,7 +73,7 @@ export default class MonitorPathNeighbors extends Monitor {
         return false;
     };
 
-    monitor = (message) =>
+    monitor = (message: Announcement) =>
         new Promise((resolve, reject) => {
             const path = message.path;
 
@@ -72,8 +83,8 @@ export default class MonitorPathNeighbors extends Monitor {
 
                     if (left || right) {
                         let match = false;
-                        let side = null;
-                        let id = null;
+                        let side: NeighborExtra["side"] = null;
+                        let id: number | string = null;
 
                         if (left && (monitoredAs.upstreams !== undefined && !monitoredAs.upstreams?.includes(left))) {
                             side = "upstream";

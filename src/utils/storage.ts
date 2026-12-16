@@ -1,12 +1,28 @@
+import type {LoadedConfig} from "../types";
+
+export interface StorageParams {
+    validitySeconds?: number;
+    directory?: string;
+}
+
+export interface StoredItem {
+    date: number;
+    value: any;
+}
+
 export default class Storage {
 
-    constructor(params, config) {
+    declare config: LoadedConfig;
+    declare params: StorageParams;
+    declare validity: number;
+
+    constructor(params: StorageParams, config: LoadedConfig) {
         this.config = config;
         this.params = params;
         this.validity = (this.params.validitySeconds ? (this.params.validitySeconds * 1000) : null) || Infinity;
     };
 
-    set = (key, value) => {
+    set = (key: string, value: unknown): Promise<unknown> => {
         if (/^[A-Za-z0-9\-_]+$/i.test(key)) {
             const envelop = {
                 date: new Date().getTime(),
@@ -20,7 +36,7 @@ export default class Storage {
         }
     };
 
-    get = (key) => {
+    get = (key: string): Promise<any> => {
         return this._get(key)
             .then((data) => {
                 if (!!data) {
@@ -34,11 +50,11 @@ export default class Storage {
             });
     };
 
-    _set = (key, value) => {
+    _set = (key: string, value: StoredItem): Promise<unknown> => {
         throw new Error("The set method must be implemented");
     };
 
-    _get = (key) => {
+    _get = (key: string): Promise<StoredItem | null> => {
         throw new Error("The get method must be implemented");
     };
 

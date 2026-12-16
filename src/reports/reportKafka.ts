@@ -32,10 +32,28 @@
 
 import Report from "./report";
 import {Kafka, logLevel} from "kafkajs";
+import type {Producer} from "kafkajs";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportKafkaParams extends ReportParams {
+    host?: string;
+    port?: number;
+    topics: Record<string, string>;
+}
 
 export default class ReportKafka extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportKafkaParams;
+    declare client: Kafka | null;
+    declare clientId: string;
+    declare producer: Producer | null;
+    declare connected: boolean;
+    declare host: string;
+    declare topics: Record<string, string>;
+    declare connecting: Promise<void> | null;
+
+    constructor(channels: string[], params: ReportKafkaParams, env: Env) {
         super(channels, params, env);
         this.client = null;
         this.clientId = env.clientId;
@@ -46,7 +64,7 @@ export default class ReportKafka extends Report {
         this.connecting = null;
     }
 
-    _getTopic = (channel) => {
+    _getTopic = (channel: string): string | false => {
         const topic = this.topics[channel] || this.topics["default"];
         if (!topic) {
             this.logger.log({
@@ -86,7 +104,7 @@ export default class ReportKafka extends Report {
         return this.connecting;
     };
 
-    _getPayload = (topic, channel, message) => {
+    _getPayload = (topic: string, channel: string, message: AlertGroup) => {
         return {
             topic: topic,
             messages: [{value: JSON.stringify(message)}],
@@ -96,12 +114,12 @@ export default class ReportKafka extends Report {
         };
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
         return this._connectToKafka()
             .then(() => {
                 const topic = this._getTopic(channel);
                 return this.producer
-                    .send(this._getPayload(topic, channel, content));
+                    .send(this._getPayload(topic as string, channel, content));
             })
             .catch(error => {
                 this.logger.log({

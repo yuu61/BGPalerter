@@ -31,14 +31,18 @@
  */
 
 import env, {logger} from "./env";
+import type Connector from "./connectors/connector";
+import type Input from "./inputs/input";
 
 export default class ConnectorFactory {
+
+    declare connectors: Record<string, Connector>;
 
     constructor() {
         this.connectors = {};
     }
 
-    getConnector = (name) => {
+    getConnector = (name: string) => {
         return this.connectors[name];
     };
 
@@ -56,7 +60,7 @@ export default class ConnectorFactory {
         }
     };
 
-    _connectConnector = (connector) => {
+    _connectConnector = (connector: Connector) => {
 
         connector.onError(error => {
             logger.log({
@@ -98,7 +102,7 @@ export default class ConnectorFactory {
             });
     };
 
-    connectConnectors = (params) =>
+    connectConnectors = (params: Input) =>
         new Promise((resolve, reject) => {
             const connectors = this.getConnectors();
 

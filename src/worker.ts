@@ -33,16 +33,34 @@
 import cluster from "cluster";
 import fs from "fs";
 import inputYml from "./inputs/inputYml"; // Default input connector
+import type {Worker as ClusterWorker} from "cluster";
+import type Input from "./inputs/input";
+import type PubSub from "./utils/pubSub";
+import type {ConfigConnectorConstructor, Env, InputConnectorConstructor, LoadedConfig, Logger} from "./types";
+
+export interface WorkerParams {
+    configFile?: string;
+    volume?: string;
+    configConnector?: ConfigConnectorConstructor;
+    inputConnector?: InputConnectorConstructor;
+    groupFile?: string;
+}
 
 export default class Worker {
-    constructor({configFile, volume, configConnector, inputConnector, groupFile}) {
+    declare config: LoadedConfig;
+    declare logger: Logger;
+    declare input: Input;
+    declare pubSub: PubSub;
+    declare version: string;
+
+    constructor({configFile, volume, configConnector, inputConnector, groupFile}: WorkerParams) {
         global.EXTERNAL_CONFIG_CONNECTOR = global.EXTERNAL_CONFIG_CONNECTOR || configConnector;
         global.EXTERNAL_INPUT_CONNECTOR = global.EXTERNAL_INPUT_CONNECTOR || inputConnector;
         global.EXTERNAL_CONFIG_FILE = global.EXTERNAL_CONFIG_FILE || configFile;
         global.EXTERNAL_GROUP_FILE = global.EXTERNAL_GROUP_FILE || groupFile;
         global.EXTERNAL_VOLUME_DIRECTORY = global.EXTERNAL_VOLUME_DIRECTORY || volume;
 
-        const env = require("./env");
+        const env: Env = require("./env");
 
         this.config = env.config;
         this.logger = env.logger;
@@ -51,7 +69,7 @@ export default class Worker {
         this.version = env.version;
 
         if (!this.config.multiProcess) {
-            const Consumer = require("./consumer").default;
+            const Consumer = (require("./consumer") as typeof import("./consumer")).default;
 
             this.main();
             new Consumer(env, this.input);
@@ -60,16 +78,16 @@ export default class Worker {
             if (cluster.isMaster) {
                 this.main(cluster.fork());
             } else {
-                const Consumer = require("./consumer").default;
+                const Consumer = (require("./consumer") as typeof import("./consumer")).default;
                 new Consumer(env, this.input);
             }
         }
 
     };
 
-    main = (worker) => {
-        const LossyBuffer = require("./utils/lossyBuffer").default;
-        const ConnectorFactory = require("./connectorFactory").default;
+    main = (worker?: ClusterWorker) => {
+        const LossyBuffer = (require("./utils/lossyBuffer") as typeof import("./utils/lossyBuffer")).default;
+        const ConnectorFactory = (require("./connectorFactory") as typeof import("./connectorFactory")).default;
 
         console.log("BGPalerter, version:", this.version, "environment:", this.config.environment);
 
@@ -103,7 +121,7 @@ export default class Worker {
 
         const bufferCleaningInterval = 200;
         this.config.maxMessagesPerSecond = this.config.maxMessagesPerSecond || 6000;
-        const buffer = new LossyBuffer(parseInt(this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval)), bufferCleaningInterval, this.logger);
+        const buffer = new LossyBuffer(parseInt(this.config.maxMessagesPerSecond / (1000 / bufferCleaningInterval) as unknown as string), bufferCleaningInterval, this.logger);
         connectorFactory.loadConnectors();
 
         for (const connector of connectorFactory.getConnectors()) {

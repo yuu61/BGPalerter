@@ -4,9 +4,45 @@ import axiosEnrich from "./axiosEnrich";
 import axios from "redaxios";
 import moment from "moment";
 import fingerprint from "object-fingerprint";
+import type {Metadata, ValidationResult, ValidatorOptions, Vrp} from "rpki-validator";
+import type {AS} from "../model";
+import type {Announcement, Env, LoadedConfig, Logger, MatchedRule, RpkiConfig} from "../types";
+
+export interface RpkiResult extends ValidationResult {
+    prefix: string;
+    origin: AS;
+}
+
+export interface RpkiStatus {
+    data: boolean;
+    stale: boolean;
+    provider: string;
+}
+
+type ValidationCallback = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => void;
+
+interface QueueItem {
+    message: Announcement;
+    matchedRule: MatchedRule;
+    callback: ValidationCallback;
+}
 
 export default class RpkiUtils {
-    constructor(env) {
+    declare config: LoadedConfig;
+    declare params: RpkiConfig;
+    declare clientId: string;
+    declare logger: Logger;
+    declare userAgent: string;
+    declare status: RpkiStatus;
+    declare queue: QueueItem[];
+    declare rpki: RpkiValidator;
+    declare oldDigest: string;
+    declare watchFileTimer: NodeJS.Timeout;
+    declare _watchedVrpFile: string | null;
+    declare _vrpFileWatcher: (() => void) | null;
+    declare _cannotDownloadErrorOnce: boolean;
+
+    constructor(env: Env) {
         this.config = env.config;
         this.params = this.config.rpki || {};
         this.clientId = env.clientId || "";
@@ -77,7 +113,7 @@ export default class RpkiUtils {
     _loadRpkiValidatorFromVrpProvider = () => {
 
         if (!this.rpki) {
-            const rpkiValidatorOptions = {
+            const rpkiValidatorOptions: ValidatorOptions = {
                 defaultRpkiApi: null,
                 connector: this.params.vrpProvider,
                 clientId: this.clientId,
@@ -94,7 +130,7 @@ export default class RpkiUtils {
         }
     };
 
-    _watchVrpFile = (vrpFile) => {
+    _watchVrpFile = (vrpFile: string) => {
         this._watchedVrpFile = vrpFile;
 
         this._vrpFileWatcher = () => { // Watch the external file to refresh the list
@@ -121,7 +157,7 @@ export default class RpkiUtils {
         }
     };
 
-    _loadRpkiValidatorFromVrpFile = (vrpFile) => {
+    _loadRpkiValidatorFromVrpFile = (vrpFile: string) => {
 
         if (fs.existsSync(vrpFile)) {
             try {
@@ -200,7 +236,7 @@ export default class RpkiUtils {
     };
 
     _validateQueue = () => {
-        const batch = {};
+        const batch: Record<string, QueueItem[]> = {};
 
         for (let {message, matchedRule, callback} of this.queue) {
             const key = message.originAS.getId() + "-" + message.prefix;
@@ -234,18 +270,18 @@ export default class RpkiUtils {
             });
     };
 
-    addToValidationQueue = (message, matchedRule, callback) => {
+    addToValidationQueue = (message: Announcement, matchedRule: MatchedRule, callback: ValidationCallback) => {
         if (message.originAS && message.prefix) {
             this.queue.push({message, matchedRule, callback});
         }
     };
 
-    validate = (prefix, origin) => {
+    validate = (prefix: string, origin: AS) => {
         return this.validateBatch([{prefix, origin}])
             .then(results => results[0]);
     };
 
-    validateBatch = (batch) => {
+    validateBatch = (batch: { prefix: string, origin: AS }[]): Promise<RpkiResult[] | undefined> => {
         return this._preCache()
             .then(() => {
                 return Promise.all(batch
@@ -280,7 +316,7 @@ export default class RpkiUtils {
                                 }
                             });
                     }))
-                    .catch(error => {
+                    .catch((error): undefined => {
                         this.logger.log({
                             level: "error",
                             message: "RPKI validation failed due to:" + error
@@ -289,15 +325,15 @@ export default class RpkiUtils {
             });
     };
 
-    getVRPs = () => {
+    getVRPs = (): Vrp[] => {
         return this.rpki.toArray();
     };
 
-    getMetadata = () => {
+    getMetadata = (): Metadata => {
         return this.rpki.getMetadata();
     };
 
-    getStatus = () => {
+    getStatus = (): RpkiStatus => {
         return this.status;
     };
 
@@ -327,7 +363,7 @@ export default class RpkiUtils {
         this.oldDigest = digest;
     };
 
-    getExpiringElements = (vrp, expires) => {
+    getExpiringElements = (vrp: Vrp, expires: number) => {
         return this.rpki.getExpiringElements(vrp, expires, moment.utc().unix());
     };
 

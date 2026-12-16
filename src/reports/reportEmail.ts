@@ -33,10 +33,25 @@
 import Report from "./report";
 import nodemailer from "nodemailer";
 import emailTemplates from "./email_templates/emailTemplates";
+import type {SendMailOptions, SMTPTransportOptions, Transporter} from "nodemailer";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportEmailParams extends ReportParams {
+    senderEmail: string;
+    smtp: SMTPTransportOptions;
+    notifiedEmails?: Record<string, string[]>;
+}
 
 export default class ReportEmail extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportEmailParams;
+    declare emailTemplates: emailTemplates;
+    declare templates: Record<string, string>;
+    declare emailBacklog: SendMailOptions[];
+    declare transporter: Transporter;
+
+    constructor(channels: string[], params: ReportEmailParams, env: Env) {
         super(channels, params, env);
         this.emailTemplates = new emailTemplates(this.logger);
         this.templates = {};
@@ -81,13 +96,13 @@ export default class ReportEmail extends Report {
     };
 
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string[] => {
         const groups = this.params.notifiedEmails || this.params.userGroups;
 
-        return groups[group] || groups["default"];
+        return groups[group as string] || groups["default"];
     };
 
-    getEmails = (content) => {
+    getEmails = (content: AlertGroup): string[][] => {
         const users = content.data
             .map(item => {
                 if (item.matchedRule) {
@@ -100,7 +115,7 @@ export default class ReportEmail extends Report {
 
         try {
             return [...new Set(users)]
-                .map(user => this.getUserGroup(user))
+                .map(user => this.getUserGroup(user as string | string[]))
                 .filter(item => !!item);
         } catch (error) {
             this.logger.log({
@@ -112,14 +127,14 @@ export default class ReportEmail extends Report {
         return [];
     };
 
-    getEmailText = (channel, content) => {
+    getEmailText = (channel: string, content: AlertGroup) => {
         const context = this.getContext(channel, content);
         const paths = JSON.parse(`[${context.paths}]`);
         context.paths = paths.length ? paths.join("\n") : "Disabled";
         return this.parseTemplate(this.templates[channel], context);
     };
 
-    _sendEmail = (email) => {
+    _sendEmail = (email: SendMailOptions) => {
         this.transporter
             .sendMail(email)
             .catch(error => {
@@ -130,7 +145,7 @@ export default class ReportEmail extends Report {
             });
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
 
         if (this.enabled) {
             const emailGroups = this.getEmails(content);

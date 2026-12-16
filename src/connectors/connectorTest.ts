@@ -35,10 +35,21 @@
 import Connector from "./connector";
 import {AS, Path} from "../model";
 import ipUtils from "ip-sub";
+import type {ConnectorParams} from "./connector";
+import type {RisMessage, RisUpdate} from "./connectorRIS";
+import type Input from "../inputs/input";
+import type {BgpMessage, Env} from "../types";
+
+export interface ConnectorTestParams extends ConnectorParams {
+    testType: string;
+}
 
 export default class ConnectorTest extends Connector {
 
-    constructor(name, params, env) {
+    declare params: ConnectorTestParams;
+    declare timer: NodeJS.Timeout;
+
+    constructor(name: string, params: ConnectorTestParams, env: Env) {
         super(name, params, env);
         this.pubSub.subscribe("test-type", (message, type) => {
             clearInterval(this.timer);
@@ -48,18 +59,18 @@ export default class ConnectorTest extends Connector {
         this.subscribe({type: params.testType});
     }
 
-    static transform = (message) => {
+    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             try {
                 message = message.data;
-                const components = [];
+                const components: BgpMessage[] = [];
                 const announcements = message["announcements"] || [];
                 const aggregator = message["aggregator"] || null;
                 const withdrawals = message["withdrawals"] || [];
                 const peer = message["peer"];
                 const communities = message["community"] || [];
                 const timestamp = new Date().getTime();
-                let path, originAS;
+                let path: Path, originAS: AS | null;
 
                 if (message["path"] && message["path"].length) {
                     path = new Path(message["path"].map(i => new AS(i)));
@@ -117,7 +128,7 @@ export default class ConnectorTest extends Connector {
         return Promise.resolve();
     };
 
-    _fadeOffTest = (fade) => {
+    _fadeOffTest = (fade: boolean) => {
         const updates = [
             {
                 data: {
@@ -158,10 +169,11 @@ export default class ConnectorTest extends Connector {
         }, (this.config.fadeOffSeconds + ((fade) ? -4 : 4)) * 1000); // depending on "fade" it goes in our out of the fading period
     };
 
-    subscribe = (params) => {
-        const type = params.type || this.params.testType;
+    // Called with the type of test, or with the input by the connector factory
+    subscribe = (params: Input | { type?: string }): Promise<void> | void => {
+        const type = (params as { type?: string }).type || this.params.testType;
 
-        let updates;
+        let updates: { data: RisUpdate, type: string }[];
 
         switch (type) {
             case "fade-off":
@@ -612,7 +624,7 @@ export default class ConnectorTest extends Connector {
                 this._message(update);
                 if (type === "visibility") {
                     let peer = update.data.peer.split(".");
-                    peer[3] = Math.min(parseInt(peer[3]) + 1, 254);
+                    peer[3] = Math.min(parseInt(peer[3]) + 1, 254) as unknown as string;
                     update.data.peer = peer.join(".");
                 }
             });

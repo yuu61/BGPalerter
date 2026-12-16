@@ -35,10 +35,16 @@
 
 import Connector from "./connector";
 import {AS, Path} from "../model";
+import type {ConnectorParams} from "./connector";
+import type {RisMessage, RisUpdate} from "./connectorRIS";
+import type Input from "../inputs/input";
+import type {BgpMessage, Env} from "../types";
 
 export default class ConnectorFullThrottle extends Connector {
 
-    constructor(name, params, env) {
+    declare updates: RisMessage[];
+
+    constructor(name: string, params: ConnectorParams, env: Env) {
         super(name, params, env);
         this.updates = [
             {
@@ -110,10 +116,10 @@ export default class ConnectorFullThrottle extends Connector {
         ];
     }
 
-    static transform = (message) => {
+    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             message = message.data;
-            const components = [];
+            const components: BgpMessage[] = [];
             const announcements = message["announcements"] || [];
             const withdrawals = message["withdrawals"] || [];
             const aggregator = message["aggregator"] || null;
@@ -155,7 +161,7 @@ export default class ConnectorFullThrottle extends Connector {
             resolve(true);
         });
 
-    subscribe = (params) =>
+    subscribe = (params: Input) =>
         new Promise((resolve, reject) => {
             resolve(true);
             this._startStream();

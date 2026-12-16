@@ -32,10 +32,23 @@
 
 import Report from "./report";
 import fs from "fs";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportFileParams extends ReportParams {
+    persistAlertData?: boolean;
+    alertDataDirectory?: string;
+}
 
 export default class ReportFile extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportFileParams;
+    declare persistAlerts: boolean;
+    declare alertsDirectory: string;
+    declare latestTimestamps: string[];
+    declare timestampsBacklogSize: number;
+
+    constructor(channels: string[], params: ReportFileParams, env: Env) {
         super(channels, params, env);
 
         this.persistAlerts = params.persistAlertData;
@@ -51,7 +64,7 @@ export default class ReportFile extends Report {
         this.timestampsBacklogSize = 100;
     }
 
-    writeDataOnFile = (message) => {
+    writeDataOnFile = (message: AlertGroup) => {
         try {
             const timestamp = `${message.earliest}-${message.latest}`;
             this.latestTimestamps.push(timestamp);
@@ -72,7 +85,7 @@ export default class ReportFile extends Report {
         }
     };
 
-    report = (message, content) => {
+    report = (message: string, content: AlertGroup) => {
         this.logger.log({
             level: "verbose",
             message: content.message

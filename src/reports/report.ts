@@ -35,9 +35,47 @@ import brembo from "brembo";
 import axios from "redaxios";
 import axiosEnrich from "../utils/axiosEnrich";
 import RpkiValidator from "rpki-validator";
+import type {HttpClient} from "../utils/axiosEnrich";
+import type PubSub from "../utils/pubSub";
+import type {AS} from "../model";
+import type {AlertGroup, Env, LoadedConfig, Logger, MatchedRule} from "../types";
+
+export interface ReportParams {
+    showPaths?: number;
+    userGroups?: Record<string, any>; // The format of the contacts depends on the report
+}
+
+// The tags available in the templates, see docs/context.md
+export interface ReportContext {
+    summary: string;
+    earliest?: string;
+    latest?: string;
+    channel?: string;
+    type?: string;
+    prefix?: string;
+    description?: string;
+    asn?: string;
+    paths?: string;
+    pathNumber?: number;
+    peers?: number;
+    neworigin?: AS;
+    newprefix?: string;
+    bgplay?: string;
+    rpkiLink?: string;
+    slackUrl?: string;
+    markDownUrl?: string;
+    extra?: any;
+}
 
 export default class Report {
-    constructor(channels, params, env) {
+    declare config: LoadedConfig;
+    declare logger: Logger;
+    declare pubSub: PubSub;
+    declare params: ReportParams;
+    declare enabled: boolean;
+    declare axios: HttpClient;
+
+    constructor(channels: string[], params: ReportParams, env: Env) {
 
         this.config = env.config;
         this.logger = env.logger;
@@ -54,7 +92,7 @@ export default class Report {
         this.axios = axiosEnrich(axios, `${env.clientId}/${env.version}`);
     }
 
-    getBGPlayLink = (prefix, start, end, instant = null, rrcs = [0, 1, 2, 5, 6, 7, 10, 11, 13, 14, 15, 16, 18, 20]) => {
+    getBGPlayLink = (prefix: string, start: number, end: number, instant: null = null, rrcs = [0, 1, 2, 5, 6, 7, 10, 11, 13, 14, 15, 16, 18, 20]) => {
         const bgplayTimeOffset = 5 * 60; // 5 minutes
         return brembo.build("https://bgplay.massimocandela.com/", {
             path: [],
@@ -71,20 +109,20 @@ export default class Report {
         });
     };
 
-    getRpkiLink = (prefix, asn) => {
-        asn = asn && asn.getValue() || [];
+    getRpkiLink = (prefix: string, asn: AS | number | number[] | null) => {
+        asn = asn && (asn as AS).getValue() || [];
         asn = (Array.isArray(asn)) ? [] : [asn];
         return brembo.build("https://rpki.massimocandela.com/", {
-            path: ["#", prefix].concat(asn),
+            path: ["#", prefix].concat(asn as any),
             params: {
                 "sources": RpkiValidator.providers.join(",")
             }
         });
     };
 
-    getContext = (channel, content) => {
+    getContext = (channel: string, content: AlertGroup): ReportContext => {
         try {
-            let context = {
+            let context: ReportContext = {
                 summary: content.message,
                 earliest: moment(content.earliest).utc().format("YYYY-MM-DD HH:mm:ss"),
                 latest: moment(content.latest).utc().format("YYYY-MM-DD HH:mm:ss"),
@@ -98,9 +136,9 @@ export default class Report {
                 paths: ""
             };
 
-            let matched = null;
-            let pathsCount = {};
-            let sortedPathIndex;
+            let matched: MatchedRule | null = null;
+            let pathsCount: Record<string, number> = {};
+            let sortedPathIndex: [string, number][];
 
             if (this.params.showPaths > 0) {
                 content.data
@@ -114,7 +152,7 @@ export default class Report {
                     });
 
                 sortedPathIndex = Object.keys(pathsCount)
-                    .map(key => [key, pathsCount[key]]);
+                    .map(key => [key, pathsCount[key]] as [string, number]);
 
                 sortedPathIndex.sort((first, second) => second[1] - first[1]);
                 context.pathNumber = Math.min(this.params.showPaths, sortedPathIndex.length);
@@ -219,15 +257,15 @@ export default class Report {
         }
     };
 
-    parseTemplate = (template, context) => {
-        return template.replace(/\${([^}]*)}/g, (r, k) => context[k]);
+    parseTemplate = (template: string, context: ReportContext): string => {
+        return template.replace(/\${([^}]*)}/g, (r, k) => context[k as keyof ReportContext] as string);
     };
 
-    report = (message, content) => {
+    report = (message: string, content: AlertGroup): Promise<unknown> | void => {
         throw new Error("The method report must be implemented");
     };
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string | string[] | null => {
         throw new Error("The method getUserGroup must be implemented");
     };
 

@@ -34,10 +34,22 @@ import ipUtils from "ip-sub";
 import inquirer from "inquirer";
 import generatePrefixes from "../generatePrefixesList";
 import LongestPrefixMatch from "longest-prefix-match";
+import type {Env, GeneratePrefixesParameters, LoadedConfig, Logger, MonitoredAS, MonitoredPrefix, PrefixList, PrefixRule} from "../types";
+import type Storage from "../utils/storage";
 
 export default class Input {
 
-    constructor(env) {
+    declare prefixes: MonitoredPrefix[];
+    declare asns: MonitoredAS[];
+    declare config: LoadedConfig;
+    declare storage: Storage;
+    declare logger: Logger;
+    declare callbacks: (() => void)[];
+    declare prefixListDiffFailThreshold: number;
+    declare index: LongestPrefixMatch<MonitoredPrefix>;
+    declare regeneratePrefixListTimer: NodeJS.Timeout;
+
+    constructor(env: Env) {
         this.prefixes = [];
         this.asns = [];
         this.config = env.config;
@@ -62,8 +74,8 @@ export default class Input {
         }, 200);
     };
 
-    _isAlreadyContained = (prefix, lessSpecifics) => {
-        let p1af, p1b;
+    _isAlreadyContained = (prefix: string, lessSpecifics: MonitoredPrefix[]) => {
+        let p1af: 4 | 6, p1b: string;
 
         try {
             p1af = ipUtils.getAddressFamily(prefix);
@@ -86,7 +98,7 @@ export default class Input {
         return false;
     };
 
-    onChange = (callback) => {
+    onChange = (callback: () => void) => {
         this.callbacks.push(callback);
     };
 
@@ -107,13 +119,13 @@ export default class Input {
         }
     };
 
-    getMonitoredLessSpecifics = () => {
+    getMonitoredLessSpecifics = (): MonitoredPrefix[] => {
 
         if (!this.prefixes.length) {
             return [];
         }
 
-        const lessSpecifics = [];
+        const lessSpecifics: MonitoredPrefix[] = [];
 
         try {
             let prefixes = this.prefixes;
@@ -135,40 +147,40 @@ export default class Input {
         return lessSpecifics;
     };
 
-    getMonitoredMoreSpecifics = () => {
+    getMonitoredMoreSpecifics = (): MonitoredPrefix[] => {
         throw new Error("The method getMonitoredMoreSpecifics MUST be implemented");
     };
 
-    getMonitoredPrefixes = () => {
+    getMonitoredPrefixes = (): MonitoredPrefix[] => {
         throw new Error("The method getMonitoredPrefixes MUST be implemented");
     };
 
 
-    _filterIgnoreMorespecifics = (i, prefix, includeIgnoredMorespecifics) => {
+    _filterIgnoreMorespecifics = (i: MonitoredPrefix, prefix: string, includeIgnoredMorespecifics: boolean) => {
         return includeIgnoredMorespecifics
             || !i.ignoreMorespecifics
             || ipUtils._isEqualPrefix(i.prefix, prefix); // last piece says "or it is not a more specific"
     };
 
-    getMoreSpecificMatches = (prefix, includeIgnoredMorespecifics = false) => {
+    getMoreSpecificMatches = (prefix: string, includeIgnoredMorespecifics = false): MonitoredPrefix[] => {
         return this.index.getMatch(prefix, false)
             .filter(i => this._filterIgnoreMorespecifics(i, prefix, includeIgnoredMorespecifics))
             .map(i => ({...i}));
     };
 
-    getMonitoredASns = () => {
+    getMonitoredASns = (): MonitoredAS[] => {
         throw new Error("The method getMonitoredASns MUST be implemented");
     };
 
-    loadPrefixes = () => {
+    loadPrefixes = (): Promise<unknown> => {
         throw new Error("The method loadPrefixes MUST be implemented");
     };
 
-    save = (data) => {
+    save = (data: PrefixList): Promise<void> => {
         throw new Error("The method save MUST be implemented");
     };
 
-    retrieve = () => {
+    retrieve = (): Promise<PrefixList> => {
         throw new Error("The method retrieve MUST be implemented");
     };
 
@@ -193,7 +205,7 @@ export default class Input {
                         message: "Which Autonomous System(s) you want to monitor? (comma-separated, e.g., 2914,3333)",
                         default: "",
                         validate: function (value) {
-                            const asns = value.split(",").filter(i => i !== "" && !isNaN(i));
+                            const asns = value.split(",").filter(i => i !== "" && !isNaN(i as unknown as number));
                             return asns.length > 0;
                         }
                     },
@@ -222,7 +234,7 @@ export default class Input {
             .then(nextAnswers => {
                 const asns = nextAnswers.asns.split(",");
 
-                const inputParameters = {
+                const inputParameters: GeneratePrefixesParameters = {
                     asnList: asns,
                     exclude: [],
                     excludeDelegated: true,
@@ -272,7 +284,7 @@ export default class Input {
                     throw new Error("The prefix list cannot be refreshed because it was not generated automatically.");
                 }
 
-                inputParameters.logger = (message) => {
+                inputParameters.logger = (message: unknown) => {
                     // Nothing, ignore logs in this case (too many otherwise)
                 };
 
@@ -285,12 +297,12 @@ export default class Input {
                             throw new Error("Prefix list generation failed.");
                         }
 
-                        const newPrefixesNotMergeable = [];
+                        const newPrefixesNotMergeable: string[] = [];
                         const uniquePrefixes = [...new Set(Object.keys(oldPrefixList).concat(Object.keys(newPrefixList)))]
                             .filter(prefix => ipUtils.isValidPrefix(prefix));
                         const asns = [...new Set(Object
                             .values(oldPrefixList)
-                            .map(i => i.asn)
+                            .map(i => (i as PrefixRule).asn)
                             .concat(Object.keys((oldPrefixList.options || {}).monitorASns || {})))];
 
                         for (let prefix of uniquePrefixes) {
@@ -307,7 +319,7 @@ export default class Input {
                                 // The prefix is not RPKI valid
                                 if (!newPrefix.valid) {
                                     // The prefix is not announced by a monitored ASn
-                                    if (!newPrefix.asn.some(p => asns.includes(p))) {
+                                    if (!(newPrefix.asn as number[]).some(p => asns.includes(p))) {
                                         newPrefixesNotMergeable.push(prefix);
                                         delete newPrefixList[prefix];
                                     }
@@ -331,7 +343,7 @@ export default class Input {
                         });
                     });
             })
-            .then(this.save)
+            .then(this.save as (data: PrefixList | void) => Promise<void>)
             .then(() => {
                 this.logger.log({
                     level: "info",

@@ -20,7 +20,10 @@ docs/
 prefixes.yml.example
 config.yml.example
 build.sh
-index.js
+index.ts
+types/
+tsconfig.json
+babel-register.js
 .github/
 .hound.yml
 .eslintrc.json

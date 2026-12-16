@@ -31,10 +31,15 @@
  */
 
 import * as Sentry from "@sentry/node";
+import type ConnectorFactory from "../connectorFactory";
+
+export interface SentryModuleParams {
+    dsn?: string;
+}
 
 export default class SentryModule {
 
-    constructor(connectors, params) {
+    constructor(connectors: ConnectorFactory, params: SentryModuleParams) {
 
         if (params.dsn) {
             Sentry.init({dsn: params.dsn});

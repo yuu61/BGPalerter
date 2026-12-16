@@ -6,11 +6,29 @@ import RpkiValidator from "rpki-validator";
 import {AS} from "./model";
 import ipUtils from "ip-sub";
 import axiosEnrich from "./utils/axiosEnrich";
+import type {GeneratePrefixesParameters, PrefixList} from "./types";
+
+interface Neighbors {
+    asn: string;
+    upstreams: number[];
+    downstreams: number[];
+}
+
+interface AnnouncedPrefix {
+    prefix: string;
+    timelines: { starttime: string, endtime: string }[];
+}
+
+interface MoreSpecific {
+    asn: string;
+    description: string;
+    prefix: string;
+}
 
 const apiTimeout = 120000;
 const clientId = "ntt-bgpalerter";
 
-module.exports = function generatePrefixes(inputParameters) {
+export = function generatePrefixes(inputParameters: GeneratePrefixesParameters): Promise<PrefixList> {
     let {
         asnList,
         exclude,
@@ -34,7 +52,7 @@ module.exports = function generatePrefixes(inputParameters) {
     logger = logger || console.log;
     group = group || "noc";
 
-    const generateList = {};
+    const generateList = {} as PrefixList;
     let someNotValidatedPrefixes = false;
 
     axiosEnrich(axios, clientId);
@@ -64,7 +82,7 @@ module.exports = function generatePrefixes(inputParameters) {
         }
     }
 
-    const getNeighbors = (asn) => {
+    const getNeighbors = (asn: string): Promise<Neighbors | void> => {
         const url = brembo.build("https://stat.ripe.net", {
             path: ["data", "asn-neighbours", "data.json"],
             params: {
@@ -79,14 +97,15 @@ module.exports = function generatePrefixes(inputParameters) {
             logger("Query", url);
         }
 
-        return axios({
+        return axios<any>({
             url,
             method: "GET",
             responseType: "json",
+            // @ts-expect-error redaxios has no timeout option, this value is ignored
             timeout: apiTimeout
         })
             .then(data => {
-                let neighbors = [];
+                let neighbors: { asn: number, type: string }[] = [];
 
                 if (data.data && data.data.data && data.data.data.neighbours) {
                     const items = data.data.data.neighbours;
@@ -117,7 +136,7 @@ module.exports = function generatePrefixes(inputParameters) {
             });
     };
 
-    const getMultipleOrigins = (prefix) => {
+    const getMultipleOrigins = (prefix: string): Promise<number[] | void> => {
         const url = brembo.build("https://stat.ripe.net", {
             path: ["data", "prefix-overview", "data.json"],
             params: {
@@ -132,16 +151,17 @@ module.exports = function generatePrefixes(inputParameters) {
             logger("Query", url);
         }
 
-        return axios({
+        return axios<any>({
             url,
             method: "GET",
             responseType: "json",
+            // @ts-expect-error redaxios has no timeout option, this value is ignored
             timeout: apiTimeout
         })
             .then(data => {
-                let asns = [];
+                let asns: number[] = [];
                 if (data.data && data.data.data && data.data.data.asns) {
-                    asns = data.data.data.asns.map(i => i.asn);
+                    asns = data.data.data.asns.map((i: { asn: number }) => i.asn);
                 }
 
                 return asns;
@@ -152,7 +172,7 @@ module.exports = function generatePrefixes(inputParameters) {
             });
     };
 
-    const getAnnouncedMoreSpecifics = (prefix) => {
+    const getAnnouncedMoreSpecifics = (prefix: string): Promise<MoreSpecific[] | void> => {
         logger(`Generating monitoring rule for ${prefix}`);
         const url = brembo.build("https://stat.ripe.net", {
             path: ["data", "related-prefixes", "data.json"],
@@ -167,18 +187,19 @@ module.exports = function generatePrefixes(inputParameters) {
             logger(`Query ${url}`);
         }
 
-        return axios({
+        return axios<any>({
             url,
             method: "GET",
             responseType: "json",
+            // @ts-expect-error redaxios has no timeout option, this value is ignored
             timeout: apiTimeout
         })
             .then(data => {
-                let prefixes = [];
+                let prefixes: MoreSpecific[] = [];
                 if (data.data && data.data.data && data.data.data.prefixes) {
                     prefixes = data.data.data.prefixes
-                        .filter(i => i.relationship === "Overlap - More Specific")
-                        .map(i => {
+                        .filter((i: { relationship: string }) => i.relationship === "Overlap - More Specific")
+                        .map((i: { origin_asn: string, asn_name: string, prefix: string }) => {
                             logger(`Detected more specific ${i.prefix}`);
 
                             return {
@@ -197,14 +218,14 @@ module.exports = function generatePrefixes(inputParameters) {
 
     };
 
-    const generateRule = (prefix, asn, ignoreMorespecifics, description, excludeDelegated) =>
+    const generateRule = (prefix: string, asn: string | null, ignoreMorespecifics: boolean, description: string | null, excludeDelegated: boolean) =>
         getMultipleOrigins(prefix)
             .then(asns => {
 
                 let origins = asn ? [parseInt(asn)] : [];
 
                 if (asns && Array.isArray(asns) && asns.length) {
-                    origins = asns.map(i => parseInt(i));
+                    origins = asns.map(i => parseInt(i as unknown as string));
                 } else {
                     logger("RIPEstat is having issues in returning the origin ASes of some prefixes. The prefix.yml configuration may be incomplete.");
                 }
@@ -220,7 +241,7 @@ module.exports = function generatePrefixes(inputParameters) {
                 }
             });
 
-    const getAnnouncedPrefixes = (asn) => {
+    const getAnnouncedPrefixes = (asn: string): Promise<string[]> => {
         const url = brembo.build("https://stat.ripe.net", {
             path: ["data", "announced-prefixes", "data.json"],
             params: {
@@ -236,19 +257,20 @@ module.exports = function generatePrefixes(inputParameters) {
             logger(`Query ${url}`);
         }
 
-        return axios({
+        return axios<any>({
             url,
             method: "GET",
             responseType: "json",
+            // @ts-expect-error redaxios has no timeout option, this value is ignored
             timeout: apiTimeout
         })
-            .then(data => {
+            .then((data): AnnouncedPrefix[] => {
                 if (data.data && data.data.data && data.data.data.prefixes) {
                     return data.data.data.prefixes
-                        .filter(item => {
+                        .filter((item: AnnouncedPrefix) => {
                             const latest = item.timelines
                                 .map(t => (t.endtime) ? new Date(t.endtime) : new Date())
-                                .sort((a, b) => a - b)
+                                .sort((a, b) => (a as any) - (b as any))
                                 .pop();
 
                             const validityPeriodDays = (historical) ?
@@ -276,7 +298,7 @@ module.exports = function generatePrefixes(inputParameters) {
 
     };
 
-    const validatePrefix = (asn, prefix) => {
+    const validatePrefix = (asn: number, prefix: string) => {
         return rpki
             .validate(prefix, asn, false)
             .then(isValid => {
@@ -299,14 +321,14 @@ module.exports = function generatePrefixes(inputParameters) {
             });
     };
 
-    const getBaseRules = (prefixes) => {
+    const getBaseRules = (prefixes: string[] | null): Promise<string[]> => {
         if (prefixes) {
             return batchPromises(40, prefixes, p => {
                 return generateRule(p, null, false, null, false);
             })
                 .then(() => prefixes);
         } else {
-            let prefixes = [];
+            let prefixes: string[] = [];
             return batchPromises(1, asnList, asn => {
                 return getAnnouncedPrefixes(asn)
                     .catch(error => {
@@ -328,7 +350,7 @@ module.exports = function generatePrefixes(inputParameters) {
             return batchPromises(1, prefixes, prefix => {
                 return getAnnouncedMoreSpecifics(prefix)
                     .then(items => {
-                        return batchPromises(1, items, item => {
+                        return batchPromises(1, items as MoreSpecific[], item => {
                             return generateRule(item.prefix, item.asn, true, item.description, excludeDelegated);
                         });
                     })
@@ -347,20 +369,20 @@ module.exports = function generatePrefixes(inputParameters) {
         })
         .then(() => { // Check
             return Promise
-                .all(Object.keys(generateList).map(prefix => validatePrefix(generateList[prefix].asn[0], prefix)))
+                .all(Object.keys(generateList).map(prefix => validatePrefix((generateList[prefix].asn as number[])[0], prefix)))
                 .catch((e) => {
                     logger(`ROA check failed due to error ${e}`);
                 });
         })
         .then(() => { // Add the options for monitorASns
 
-            const generateMonitoredAsObject = function (list, asnNeighbors) {
+            const generateMonitoredAsObject = function (list: string[], asnNeighbors: (Neighbors | void)[]) {
                 generateList.options = generateList.options || {};
                 generateList.options.monitorASns = generateList.options.monitorASns || {};
                 for (let monitoredAs of list) {
                     logger(`Generating generic monitoring rule for AS${monitoredAs}`);
                     const neighbors = asnNeighbors
-                        .filter(i => !!i && i.asn.toString() === monitoredAs.toString());
+                        .filter(i => !!i && i.asn.toString() === monitoredAs.toString()) as Neighbors[];
                     generateList.options.monitorASns[monitoredAs] = {
                         group: group,
                         upstreams: upstreams && neighbors.length ? neighbors[0].upstreams : null,
@@ -369,11 +391,11 @@ module.exports = function generatePrefixes(inputParameters) {
                 }
             };
 
-            let createASesRules = [];
+            let createASesRules: string[] = [];
             if (monitoredASes === true) {
                 createASesRules = asnList;
-            } else if (monitoredASes.length) {
-                createASesRules = monitoredASes;
+            } else if ((monitoredASes as string[]).length) {
+                createASesRules = monitoredASes as string[];
             }
 
             if (asnList && Array.isArray(asnList) && asnList.length) {

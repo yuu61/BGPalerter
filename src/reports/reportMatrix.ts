@@ -33,10 +33,21 @@
 import ReportHTTP from "./reportHTTP";
 import {v4 as uuidv4} from "uuid";
 import brembo from "brembo";
+import type {ReportHTTPParams} from "./reportHTTP";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportMatrixParams extends ReportParams {
+    homeserverUrl: string;
+    accessToken: string;
+    roomIds: Record<string, string>;
+}
 
 export default class reportMatrix extends ReportHTTP {
-    constructor(channels, params, env) {
-        const hooks = {};
+    declare roomIds: Record<string, string>;
+
+    constructor(channels: string[], params: ReportMatrixParams, env: Env) {
+        const hooks: Record<string, string> = {};
 
         for (let userGroup in params?.roomIds ?? []) {
             hooks[userGroup] = brembo.build(params?.homeserverUrl, {
@@ -44,7 +55,7 @@ export default class reportMatrix extends ReportHTTP {
             });
         }
 
-        const matrixParams = {
+        const matrixParams: ReportHTTPParams = {
             headers: {
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + params.accessToken
@@ -77,16 +88,16 @@ export default class reportMatrix extends ReportHTTP {
         }
     };
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): string => {
 
         const transactionId = uuidv4();
         const groups = this.params.hooks || this.params.userGroups || {};
-        const baseUrl = groups[group] || groups["default"];
+        const baseUrl = groups[group as string] || groups["default"];
 
         return brembo.build(baseUrl, {path: [transactionId]});
     };
 
-    getTemplate = (group, channel, content) => {
+    getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
         return JSON.stringify({
             "msgtype": "m.text",
             "body": "${summary}${markDownUrl}"

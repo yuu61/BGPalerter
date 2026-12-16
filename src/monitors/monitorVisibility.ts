@@ -32,10 +32,19 @@
 
 import Monitor from "./monitor";
 import ipUtils from "ip-sub";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Env, Message, Withdrawal} from "../types";
 
-export default class MonitorVisibility extends Monitor {
+export interface MonitorVisibilityParams extends MonitorParams {
+    threshold?: unknown; // No longer supported
+}
 
-    constructor(name, channel, params, env, input) {
+export default class MonitorVisibility extends Monitor<Withdrawal> {
+
+    declare thresholdMinPeers: number;
+
+    constructor(name: string, channel: string, params: MonitorVisibilityParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 40;
         if (params.threshold) {
@@ -48,11 +57,11 @@ export default class MonitorVisibility extends Monitor {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Withdrawal => {
         return message.type === "withdrawal";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Withdrawal>[]) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -64,7 +73,7 @@ export default class MonitorVisibility extends Monitor {
         }
     };
 
-    monitor = (message) => {
+    monitor = (message: Withdrawal) => {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 

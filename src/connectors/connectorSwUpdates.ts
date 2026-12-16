@@ -32,14 +32,17 @@
 
 import Connector from "./connector";
 import semver from "semver";
+import type {ConnectorParams} from "./connector";
+import type Input from "../inputs/input";
+import type {Env, SoftwareUpdate} from "../types";
 
 export default class ConnectorSwUpdates extends Connector {
 
-    constructor(name, params, env) {
+    constructor(name: string, params: ConnectorParams, env: Env) {
         super(name, params, env);
     }
 
-    static transform = (message) => {
+    static transform = (message: SoftwareUpdate) => {
         return [message];
     };
 
@@ -72,7 +75,7 @@ export default class ConnectorSwUpdates extends Connector {
             });
     };
 
-    subscribe = (input) =>
+    subscribe = (input: Input) =>
         new Promise((resolve, reject) => {
             if (this.config.checkForUpdatesAtBoot) {
                 setTimeout(this._checkForUpdates, 20000); // Check after 20 seconds from boot

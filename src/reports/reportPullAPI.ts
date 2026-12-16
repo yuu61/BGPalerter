@@ -33,12 +33,29 @@
 import Report from "./report";
 import RestApi from "../utils/restApi";
 import md5 from "md5";
+import type {NextFunction, Request, Response} from "express";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportPullAPIParams extends ReportParams {
+    name?: string;
+    maxAlertsAmount?: number;
+    host?: string;
+    port?: number;
+}
 
 export default class ReportPullAPI extends Report {
 
-    constructor(channels, params, env) {
+    declare params: ReportPullAPIParams;
+    declare name: string;
+    declare maxAlertsAmount: number;
+    declare lastQuery: number | null;
+    declare alerts: { group: string | string[], alert: AlertGroup }[];
+
+    constructor(channels: string[], params: ReportPullAPIParams, env: Env) {
         super(channels, params, env);
 
+        // @ts-expect-error the left side is always used, hence the configured name is ignored
         this.name = "reportPullAPI" || this.params.name;
         this.enabled = true;
         this.maxAlertsAmount = Math.min(this.params.maxAlertsAmount || 25, 100);
@@ -74,8 +91,8 @@ export default class ReportPullAPI extends Report {
         this.alerts = [];
     };
 
-    respond = (req, res, next) => {
-        res.contentType = "json";
+    respond = (req: Request, res: Response, next: NextFunction) => {
+        (res as any).contentType = "json";
         res.send({
             meta: {
                 lastQuery: this.lastQuery
@@ -86,8 +103,8 @@ export default class ReportPullAPI extends Report {
         this.lastQuery = new Date().getTime();
     };
 
-    _getAlerts = ({hash, group}) => {
-        let alerts;
+    _getAlerts = ({hash, group}: { hash?: string, group?: string }) => {
+        let alerts: ReportPullAPI["alerts"];
 
         if (group) {
             alerts = this.alerts.filter(i => i.group === group);
@@ -100,11 +117,11 @@ export default class ReportPullAPI extends Report {
         return alerts.map(i => i.alert);
     };
 
-    getUserGroup = (group) => {
+    getUserGroup = (group: string | string[]): null => {
         return null;
     };
 
-    report = (channel, content) => {
+    report = (channel: string, content: AlertGroup) => {
         if (this.enabled) {
             let groups = content.data.map(i => i.matchedRule.group).filter(i => i != null);
 

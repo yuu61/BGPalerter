@@ -39,12 +39,13 @@ import RpkiUtils from "./utils/rpkiUtils";
 import ConfigYml from "./config/configYml";
 import Config from "./config/config";
 import {v4 as uuidv4} from "uuid";
+import type {Env, LoadedConfig, LogEntry, Logger} from "./types";
 
 const configConnector = new (global.EXTERNAL_CONFIG_CONNECTOR || ConfigYml);
 const vector = {
     version: global.EXTERNAL_VERSION_FOR_TEST || version,
     clientId: Buffer.from("bnR0LWJncGFsZXJ0ZXI=", "base64").toString("ascii")
-};
+} as Env;
 
 const config = configConnector.retrieve();
 
@@ -93,7 +94,7 @@ try {
     console.log(error);
 }
 
-const errorTransport = new FileLogger({
+const errorTransport = new FileLogger<LogEntry>({
     logRotatePattern: config.logging.logRotatePattern,
     filename: "error-%DATE%.log",
     symLink: "error.log",
@@ -106,7 +107,7 @@ const errorTransport = new FileLogger({
     format: ({data, timestamp}) => `${timestamp} ${data.level}: ${data.message}`
 });
 
-const verboseTransport = new FileLogger({
+const verboseTransport = new FileLogger<LogEntry>({
     logRotatePattern: config.logging.logRotatePattern,
     filename: "reports-%DATE%.log",
     symLink: "reports.log",
@@ -125,9 +126,9 @@ const loggerTransports = {
     info: errorTransport
 };
 
-const wlogger = {
+const wlogger: Logger = {
     log:
-        function (data) {
+        function (data: LogEntry) {
             return loggerTransports[data.level].log(data);
         }
 };
@@ -140,7 +141,7 @@ config.monitors.push({
 });
 
 
-config.monitors = config.monitors
+(config as unknown as LoadedConfig).monitors = config.monitors
     .map(item => {
         return {
             class: require(item.external ? item.file : "./monitors/" + item.file).default,
@@ -150,7 +151,7 @@ config.monitors = config.monitors
         };
     });
 
-config.reports = (config.reports || [])
+(config as unknown as LoadedConfig).reports = (config.reports || [])
     .map(item => {
 
         return {
@@ -177,7 +178,7 @@ if ([...new Set(config.connectors)].length !== config.connectors.length) {
     throw new Error("Connectors names MUST be unique");
 }
 
-config.connectors = config.connectors
+(config as unknown as LoadedConfig).connectors = config.connectors
     .map((item, index) => {
 
         if (item.name.length !== 3) {
@@ -196,11 +197,11 @@ if (config.httpProxy) {
     throw new Error("httpProxy configuration no longer supported");
 }
 
-vector.storage = new Storage({}, config);
-vector.config = config;
+vector.storage = new Storage({}, config as unknown as LoadedConfig);
+vector.config = config as unknown as LoadedConfig;
 vector.logger = wlogger;
 vector.pubSub = new PubSub();
 vector.rpki = new RpkiUtils(vector);
 vector.instanceId = uuidv4();
 
-module.exports = vector;
+export = vector;

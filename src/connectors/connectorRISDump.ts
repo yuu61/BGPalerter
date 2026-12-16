@@ -35,10 +35,32 @@ import batchPromises from "batch-promises";
 import brembo from "brembo";
 import moment from "moment";
 import {AS, Path} from "../model";
+import type {ConnectorParams} from "./connector";
+import type Input from "../inputs/input";
+import type Storage from "../utils/storage";
+import type {Announcement, BgpMessage, Env} from "../types";
+
+export interface ConnectorRISDumpParams extends ConnectorParams {
+    withdrawNotVisible?: boolean;
+}
+
+// An entry of the initial state returned by the RIPEstat bgplay API
+interface DumpEntry {
+    target_prefix: string;
+    source_id: string;
+    path: number[];
+    community: Announcement["communities"];
+}
 
 export default class ConnectorRISDump extends Connector {
 
-    constructor(name, params, env) {
+    declare params: ConnectorRISDumpParams;
+    declare withdrawNotVisible: boolean;
+    declare storage: Storage;
+    declare lastRun: moment.Moment | null;
+    declare _timeoutFileChange: NodeJS.Timeout;
+
+    constructor(name: string, params: ConnectorRISDumpParams, env: Env) {
         super(name, params, env);
         this.withdrawNotVisible = this.params.withdrawNotVisible || false;
         this.storage = env.storage;
@@ -61,7 +83,7 @@ export default class ConnectorRISDump extends Connector {
         }
     };
 
-    static transform = (message) => {
+    static transform = (message: BgpMessage) => {
         return [message];
     };
 
@@ -74,7 +96,7 @@ export default class ConnectorRISDump extends Connector {
             resolve(true);
         });
 
-    _loadResource = (resource) => {
+    _loadResource = (resource: string | AS) => {
         const stop = moment().subtract(2, "hours").utc();
         const url = brembo.build("https://stat.ripe.net/data/bgplay/data.json", {
             params: {
@@ -92,8 +114,8 @@ export default class ConnectorRISDump extends Connector {
         })
             .then(data => {
                 if (data && data.data && data.data.data && data.data.data.initial_state) {
-                    const dump = data.data.data.initial_state;
-                    const sent = {};
+                    const dump: DumpEntry[] = data.data.data.initial_state;
+                    const sent: Record<string, boolean> = {};
 
                     for (let entry of dump) {
                         const path = new Path((entry.path || []).map(i => new AS(i)));
@@ -133,7 +155,7 @@ export default class ConnectorRISDump extends Connector {
             });
     };
 
-    _subscribe = (input) => {
+    _subscribe = (input: Input) => {
         if (this._shouldDownloadDump()) {
             const asns = input.getMonitoredASns().map(i => i.asn);
             const prefixes = input.getMonitoredPrefixes().filter(i => !asns.includes(i.asn)).map(i => i.prefix);
@@ -154,7 +176,7 @@ export default class ConnectorRISDump extends Connector {
         }
     };
 
-    subscribe = (input) => {
+    subscribe = (input: Input) => {
         this._subscribe(input);
 
         input.onChange(() => {

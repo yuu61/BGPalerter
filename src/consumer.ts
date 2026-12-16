@@ -30,9 +30,20 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import type Input from "./inputs/input";
+import type Monitor from "./monitors/monitor";
+import type Report from "./reports/report";
+import type {BufferItem} from "./utils/lossyBuffer";
+import type {ConnectorConstructor, Env, Logger} from "./types";
+
 export default class Consumer {
 
-    constructor(env, input) {
+    declare logger: Logger;
+    declare connectors: Record<string, ConnectorConstructor>;
+    declare monitors: Monitor<any, any>[];
+    declare reports: Report[];
+
+    constructor(env: Env, input: Input) {
         this.logger = env.logger;
         this.connectors = {};
 
@@ -58,7 +69,7 @@ export default class Consumer {
         env.pubSub.subscribe("data", this.dispatch);
     };
 
-    dispatch = (buffer) => {
+    dispatch = (buffer: BufferItem[]) => {
         try {
             for (let data of buffer) {
 

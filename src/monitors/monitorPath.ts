@@ -31,10 +31,20 @@
  */
 
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Announcement, Env, Message, MonitoredPrefix, PathRule} from "../types";
 
-export default class MonitorPath extends Monitor {
+interface PathExtra {
+    lengthViolation: boolean;
+    matchDescription: string;
+}
 
-    constructor(name, channel, params, env, input) {
+export default class MonitorPath extends Monitor<Announcement, PathExtra> {
+
+    declare thresholdMinPeers: number;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 1;
         this.updateMonitoredResources();
@@ -44,11 +54,11 @@ export default class MonitorPath extends Monitor {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement, PathExtra>[]) => {
         alerts = alerts.filter(i => i.matchedRule && i.matchedRule.path);
         const peers = this.getPeers(alerts);
 
@@ -60,7 +70,7 @@ export default class MonitorPath extends Monitor {
         return false;
     };
 
-    pathRuleCheck = (pathRule, index, message, matchedRule) => {
+    pathRuleCheck = (pathRule: PathRule, index: number, message: Announcement, matchedRule: MonitoredPrefix) => {
         const messagePrefix = message.prefix;
         const pathString = message.path.getValues().join(",");
 
@@ -104,14 +114,14 @@ export default class MonitorPath extends Monitor {
         }
     };
 
-    monitor = (message) => {
+    monitor = (message: Announcement) => {
 
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
         for (let matchedRule of matchedRules) {
             if (!matchedRule.ignore && matchedRule.path) {
-                const pathRules = (matchedRule.path.length) ? matchedRule.path : [matchedRule.path];
+                const pathRules = ((matchedRule.path as PathRule[]).length) ? matchedRule.path as PathRule[] : [matchedRule.path as PathRule];
 
                 pathRules.map((pathRule, position) => this.pathRuleCheck(pathRule, position, message, matchedRule));
             }

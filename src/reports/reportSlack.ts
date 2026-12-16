@@ -31,14 +31,22 @@
  */
 
 import ReportHTTP from "./reportHTTP";
+import type {ReportHTTPParams} from "./reportHTTP";
+import type {ReportParams} from "./report";
+import type {Env} from "../types";
+
+export interface ReportSlackParams extends ReportParams {
+    colors?: Record<string, string>;
+    hooks: Record<string, string>;
+}
 
 export default class ReportSlack extends ReportHTTP {
-    constructor(channels, params, env) {
-        const templates = {};
+    constructor(channels: string[], params: ReportSlackParams, env: Env) {
+        const templates: Record<string, string> = {};
         const defaultColor = "#4287f5";
         const colors = params.colors || {};
 
-        const getTemplateItem = (color) => {
+        const getTemplateItem = (color: string) => {
             return JSON.stringify({
                 attachments: [
                     {
@@ -56,7 +64,7 @@ export default class ReportSlack extends ReportHTTP {
         }
         templates["default"] = getTemplateItem(defaultColor);
 
-        const slackParams = {
+        const slackParams: ReportHTTPParams = {
             headers: {},
             isTemplateJSON: true,
             showPaths: params.showPaths,

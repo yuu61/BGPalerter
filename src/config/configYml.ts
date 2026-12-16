@@ -3,9 +3,18 @@ import yaml from "js-yaml";
 import {loadYaml} from "../utils/yaml";
 import fs from "fs";
 import path from "path";
+import type {UserConfig} from "../types";
+
+// For each report module, the groups and their contacts
+type UserGroups = Record<string, Record<string, unknown>>;
 
 export default class ConfigYml extends Config {
-    constructor(params) {
+    declare configFile: string;
+    declare groupsFile: string;
+    declare _groupsFileWatcher: (() => void) | null;
+    declare _watchPrefixFileTimer: NodeJS.Timeout;
+
+    constructor(params?: unknown) {
         super(params);
         this.configFile = global.EXTERNAL_CONFIG_FILE ||
             ((global.EXTERNAL_VOLUME_DIRECTORY)
@@ -17,7 +26,7 @@ export default class ConfigYml extends Config {
         console.log("Loaded config:", this.configFile);
     };
 
-    save = (config) => {
+    save = (config: UserConfig): void => {
         try {
             fs.writeFileSync(this.configFile, yaml.dump(config));
             yaml.load(fs.readFileSync(this.configFile, "utf8")); // Test readability and format
@@ -26,12 +35,12 @@ export default class ConfigYml extends Config {
         }
     };
 
-    retrieve = () => {
+    retrieve = (): UserConfig => {
         const ymlBasicConfig = yaml.dump(this.default);
 
         if (fs.existsSync(this.configFile)) {
             try {
-                const config = loadYaml(fs.readFileSync(this.configFile, "utf8")) || this.default;
+                const config = loadYaml<UserConfig>(fs.readFileSync(this.configFile, "utf8")) || this.default;
                 this._readUserGroupsFiles(config);
 
                 return config;
@@ -56,13 +65,13 @@ export default class ConfigYml extends Config {
         }
     };
 
-    _readUserGroupsFiles = (config) => {
+    _readUserGroupsFiles = (config: UserConfig) => {
         if (config.groupsFile) {
             this.groupsFile = ((config.volume)
                 ? config.volume + config.groupsFile
                 : path.resolve(process.cwd(), config.groupsFile));
 
-            const userGroups = loadYaml(fs.readFileSync(this.groupsFile, "utf8")) || {};
+            const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
 
             for (let report of config.reports) {
                 const name = report.file;
@@ -77,7 +86,7 @@ export default class ConfigYml extends Config {
                     clearTimeout(this._watchPrefixFileTimer);
                 }
                 this._watchPrefixFileTimer = setTimeout(() => {
-                    const userGroups = loadYaml(fs.readFileSync(this.groupsFile, "utf8")) || {};
+                    const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
 
                     for (let report of config.reports) {
                         const name = report.file;

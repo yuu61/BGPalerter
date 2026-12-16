@@ -36,6 +36,55 @@ import {AS, Path} from "../model";
 import brembo from "brembo";
 import ipUtils from "ip-sub";
 import batchPromises from "batch-promises";
+import type {ConnectorParams} from "./connector";
+import type Input from "../inputs/input";
+import type {WebSocketOptions} from "../utils/WebSocket";
+import type {BgpMessage, Env} from "../types";
+
+export interface RisSubscription {
+    moreSpecific?: boolean;
+    lessSpecific?: boolean;
+    type?: string;
+    host?: string | null;
+    prefix?: string;
+    path?: string;
+    socketOptions?: {
+        includeRaw?: boolean;
+        acknowledge?: boolean;
+    };
+}
+
+export interface ConnectorRISParams extends ConnectorParams {
+    url: string;
+    carefulSubscription?: boolean;
+    perMessageDeflate?: boolean;
+    authorizationHeader?: string | null;
+    disableCanary?: boolean;
+    subscription: RisSubscription;
+}
+
+interface RisAnnouncement {
+    next_hop: string;
+    prefixes: string[];
+}
+
+export interface RisUpdate {
+    type?: "UPDATE" | "KEEPALIVE" | "OPEN" | "NOTIFICATION" | "RIS_PEER_STATE";
+    announcements?: RisAnnouncement[];
+    withdrawals?: string[];
+    aggregator?: unknown;
+    possibleRIS?: boolean;
+    peer: string;
+    peer_asn?: string;
+    community?: unknown[];
+    timestamp?: number;
+    path?: (number | number[])[];
+}
+
+// https://ris-live.ripe.net/manual/
+export type RisMessage =
+    { type: "ris_message", data: RisUpdate }
+    | { type: "ris_error", data: { message: string } };
 
 const beacons = {
     v4: ["84.205.64.0/24", "84.205.65.0/24", "84.205.67.0/24", "84.205.68.0/24", "84.205.69.0/24",
@@ -56,13 +105,27 @@ const selectedBeacons = [
 
 let filteredBeacons = selectedBeacons;
 
-const acceptPrefix = (prefix, possibleRIS) => {
+const acceptPrefix = (prefix: string, possibleRIS: boolean) => {
     return ipUtils.isValidPrefix(prefix) && (!possibleRIS || !filteredBeacons.some(p => ipUtils.isEqualPrefix(p, prefix)));
 };
 
 export default class ConnectorRIS extends Connector {
 
-    constructor(name, params, env) {
+    declare params: ConnectorRISParams;
+    declare ws: WebSocket | null;
+    declare environment: string;
+    declare subscription: Input | null;
+    declare agent: unknown;
+    declare subscribed: Record<string, boolean>;
+    declare canaryBeacons: Record<string, boolean>;
+    declare clientId: string;
+    declare instanceId: string;
+    declare risSubscriptionDelay: number;
+    declare url: string;
+    declare _timerCheckCanary: NodeJS.Timeout;
+    declare _timeoutFileChange: NodeJS.Timeout;
+
+    constructor(name: string, params: ConnectorRISParams, env: Env) {
         super(name, params, env);
         this.ws = null;
         this.environment = env.config.environment;
@@ -83,11 +146,11 @@ export default class ConnectorRIS extends Connector {
         });
     };
 
-    static transform = (message) => {
+    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             try {
                 message = message.data;
-                const components = [];
+                const components: BgpMessage[] = [];
                 const announcements = message["announcements"] || [];
                 const aggregator = message["aggregator"] || null;
                 const possibleRIS = message["possibleRIS"] || false;
@@ -96,7 +159,7 @@ export default class ConnectorRIS extends Connector {
                 const peerAS = message["peer_asn"];
                 const communities = message["community"] || [];
                 const timestamp = message["timestamp"] * 1000;
-                let path, originAS;
+                let path: Path, originAS: AS | null;
 
                 if (message["path"] && message["path"].length) {
                     path = new Path(message["path"].map(i => new AS(i)));
@@ -155,7 +218,7 @@ export default class ConnectorRIS extends Connector {
         return this.environment !== "research" && !this.params.disableCanary;
     };
 
-    _openConnect = (resolve, data) => {
+    _openConnect = (resolve: (connected: boolean) => void, data: { connection: string }) => {
         resolve(true);
         this._connect(`${this.name} connector connected (instance:${this.instanceId} connection:${data.connection})`);
         if (this.subscription) {
@@ -163,7 +226,7 @@ export default class ConnectorRIS extends Connector {
         }
     };
 
-    _messageToJsonCanary = (message) => {
+    _messageToJsonCanary = (message: any) => {
         this._checkCanary();
         message = JSON.parse(message);
         const path = (message.data || {}).path;
@@ -173,11 +236,11 @@ export default class ConnectorRIS extends Connector {
         this._message(message);
     };
 
-    _messageToJson = (message) => {
+    _messageToJson = (message: any) => {
         this._message(JSON.parse(message));
     };
 
-    _appendListeners = (resolve, reject) => {
+    _appendListeners = (resolve: (connected: boolean) => void, reject: (error?: unknown) => void) => {
         if (this._shouldCanaryMonitoringStart()) {
             this.ws.on("message", this._messageToJsonCanary);
         } else {
@@ -199,12 +262,12 @@ export default class ConnectorRIS extends Connector {
     };
 
     connect = () =>
-        new Promise((resolve, reject) => {
+        new Promise<boolean>((resolve, reject) => {
             try {
                 if (this.ws) {
                     this.ws.disconnect();
                 }
-                const wsOptions = {
+                const wsOptions: WebSocketOptions = {
                     perMessageDeflate: this.params.perMessageDeflate
                 };
 
@@ -230,14 +293,14 @@ export default class ConnectorRIS extends Connector {
         }
     };
 
-    _subscribeToAll = (input) => {
+    _subscribeToAll = (input: Input) => {
         return this.ws.send(JSON.stringify({
             type: "ris_subscribe",
             data: this.params.subscription
         }));
     };
 
-    _optimizedPathMatch = (regex) => {
+    _optimizedPathMatch = (regex: string) => {
 
         if (regex) {
             regex = (regex.slice(0, 2) === ".*") ? regex.slice(2) : regex;
@@ -258,10 +321,10 @@ export default class ConnectorRIS extends Connector {
         return null;
     };
 
-    _subscribeToPrefixes = (input) => {
+    _subscribeToPrefixes = (input: Input): Promise<unknown> => {
         let monitoredPrefixes = input.getMonitoredLessSpecifics();
         const risLimitPrefixes = 10000;
-        const params = JSON.parse(JSON.stringify(this.params.subscription));
+        const params: RisSubscription = JSON.parse(JSON.stringify(this.params.subscription));
 
         if (monitoredPrefixes.length > risLimitPrefixes) {
             this.logger.log({
@@ -314,10 +377,10 @@ export default class ConnectorRIS extends Connector {
         }
     };
 
-    _subscribeToASns = (input) => {
+    _subscribeToASns = (input: Input) => {
         let monitoredASns = input.getMonitoredASns();
         const risLimitAses = 10;
-        const params = JSON.parse(JSON.stringify(this.params.subscription));
+        const params: RisSubscription = JSON.parse(JSON.stringify(this.params.subscription));
 
         if (monitoredASns.length > risLimitAses) {
             this.logger.log({
@@ -330,7 +393,7 @@ export default class ConnectorRIS extends Connector {
         return batchPromises(1, monitoredASns, asn => {
             return new Promise((resolve, reject) => {
 
-                const asnString = asn.asn.getValue();
+                const asnString = asn.asn.getValue() as number;
 
                 if (!this.subscribed[asnString]) {
                     console.log(`Monitoring AS${asnString}`);
@@ -411,7 +474,7 @@ export default class ConnectorRIS extends Connector {
         }, 3600 * 1000 * 4.5); // every 4.5 hours
     };
 
-    _onInputChange = (input) => {
+    _onInputChange = (input: Input) => {
         this.connect()
             .then(() => this.subscribe(input))
             .then(() => {
@@ -430,7 +493,7 @@ export default class ConnectorRIS extends Connector {
             });
     };
 
-    onInputChange = (input) => {
+    onInputChange = (input: Input) => {
         input.onChange(() => {
             // An external process may write bits of the file and trigger the reload multiple times
             // the timer is reset on each change and it triggers the reload 2 sec after the process stops writing.
@@ -443,12 +506,12 @@ export default class ConnectorRIS extends Connector {
         });
     };
 
-    subscribe = (input) => {
+    subscribe = (input: Input): Promise<boolean> => {
         this.subscription = input;
 
         return (this.params.carefulSubscription
-            ? Promise.all([this._subscribeToPrefixes(input), this._subscribeToASns(input)])
-            : this._subscribeToAll(input))
+            ? Promise.all<unknown>([this._subscribeToPrefixes(input), this._subscribeToASns(input)])
+            : this._subscribeToAll(input) as Promise<unknown>)
             .then(() => {
                     this.logger.log({
                         level: "info",

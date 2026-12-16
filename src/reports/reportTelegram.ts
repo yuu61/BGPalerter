@@ -31,18 +31,28 @@
  */
 
 import ReportHTTP from "./reportHTTP";
+import type {ReportHTTPParams} from "./reportHTTP";
+import type {ReportParams} from "./report";
+import type {AlertGroup, Env} from "../types";
+
+export interface ReportTelegramParams extends ReportParams {
+    botUrl: string;
+    chatIds: Record<string, string>;
+}
 
 export default class reportTelegram extends ReportHTTP {
 
-    constructor(channels, params, env) {
-        const hooks = {};
+    declare chatIds: Record<string, string>;
+
+    constructor(channels: string[], params: ReportTelegramParams, env: Env) {
+        const hooks: Record<string, string> = {};
 
         for (let userGroup in params.chatIds) {
             hooks[userGroup] = params.botUrl;
         }
         hooks["default"] = params.botUrl;
 
-        const telegramParams = {
+        const telegramParams: ReportHTTPParams = {
             headers: {},
             isTemplateJSON: true,
             showPaths: params.showPaths,
@@ -71,9 +81,9 @@ export default class reportTelegram extends ReportHTTP {
         }
     };
 
-    getTemplate = (group, channel, content) => {
+    getTemplate = (group: string | string[], channel: string, content: AlertGroup) => {
         return JSON.stringify({
-            "chat_id": this.chatIds[group] || this.chatIds["default"],
+            "chat_id": this.chatIds[group as string] || this.chatIds["default"],
             "text": "${summary}${markDownUrl}",
             "parse_mode": "markdown",
             "disable_web_page_preview": true

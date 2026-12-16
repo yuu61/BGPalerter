@@ -1,6 +1,19 @@
+import type {Logger} from "../types";
+
+export interface BufferItem {
+    connector: string;
+    message: unknown;
+}
+
 export default class LossyBuffer {
 
-    constructor(bufferSize, cleaningInterval, logger) {
+    declare callback: ((items: BufferItem[]) => void) | null;
+    declare buffer: BufferItem[];
+    declare bufferSize: number;
+    declare alertOnce: boolean;
+    declare logger: Logger;
+
+    constructor(bufferSize: number, cleaningInterval: number, logger: Logger) {
         this.callback = null;
         this.buffer = [];
         this.bufferSize = bufferSize;
@@ -16,7 +29,7 @@ export default class LossyBuffer {
         }
     };
 
-    add = (item) => {
+    add = (item: BufferItem) => {
         if (this.buffer.length <= this.bufferSize) {
             this.buffer.push(item);
 
@@ -30,7 +43,7 @@ export default class LossyBuffer {
 
     };
 
-    onData = (callback) => {
+    onData = (callback: (items: BufferItem[]) => void) => {
         this.callback = callback;
     };
 

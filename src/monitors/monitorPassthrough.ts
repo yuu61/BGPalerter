@@ -1,8 +1,13 @@
 import Monitor from "./monitor";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {Alert, Env} from "../types";
 
-export default class monitorPassthrough extends Monitor {
+export default class monitorPassthrough extends Monitor<any> {
 
-    constructor(name, channel, params, env, input) {
+    declare count: number;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.count = 0;
     };
@@ -15,12 +20,12 @@ export default class monitorPassthrough extends Monitor {
         return true;
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert[]) => {
         const item = alerts[0].matchedMessage;
         return `type:${item.type} timestamp:${alerts[0].timestamp} prefix:${item.prefix} peer:${item.peer} path:${item.path} nextHop:${item.nextHop} aggregator:${item.aggregator}`;
     };
 
-    monitor = (message) =>
+    monitor = (message: any) =>
         new Promise((resolve, reject) => {
             const prefix = message.prefix;
             this.publishAlert(this.count,

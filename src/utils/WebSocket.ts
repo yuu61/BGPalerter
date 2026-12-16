@@ -3,9 +3,30 @@ import PubSub from "../utils/pubSub";
 import brembo from "brembo";
 import {v4 as uuidv4} from "uuid";
 import nodeCleanup from "node-cleanup";
+import type {ClientOptions} from "ws";
+
+export interface WebSocketOptions extends ClientOptions {
+    pingIntervalSeconds?: number;
+    reconnectSeconds?: number;
+}
 
 export default class WebSocket {
-    constructor(host, options) {
+    declare pubsub: PubSub;
+    declare host: string;
+    declare options: WebSocketOptions;
+    declare ws: _ws | null;
+    declare alive: boolean;
+    declare pingInterval: number;
+    declare reconnectSeconds: number;
+    declare connectionDelay: number;
+    declare openConnectionTimeoutSeconds: number;
+    declare lastPingReceived: number | null;
+    declare connectionId: string;
+    declare pingIntervalTimer: NodeJS.Timeout | null;
+    declare connectTimeout: NodeJS.Timeout | null;
+    declare openConnectionTimeout: NodeJS.Timeout;
+
+    constructor(host: string, options: WebSocketOptions) {
 
         this.pubsub = new PubSub();
         this.host = host;
@@ -96,8 +117,8 @@ export default class WebSocket {
         this._startPing();
     };
 
-    send = (data) => {
-        return new Promise((resolve, reject) => {
+    send = (data: string) => {
+        return new Promise<void>((resolve, reject) => {
             if (!this.ws || this.ws.readyState !== _ws.OPEN) {
                 return reject(new Error("WebSocket is not open"));
             }
@@ -123,11 +144,11 @@ export default class WebSocket {
         this.connectionDelay = this.reconnectSeconds;
     };
 
-    _publishError = (message) => {
+    _publishError = (message: unknown) => {
         this.pubsub.publish("error", {type: "error", message, connection: this.connectionId});
     };
 
-    setOpenTimeout = (setting) => {
+    setOpenTimeout = (setting: boolean) => {
         if (this.openConnectionTimeout) {
             clearTimeout(this.openConnectionTimeout);
         }
@@ -168,5 +189,5 @@ export default class WebSocket {
     };
 
 
-    on = (event, callback) => this.pubsub.subscribe(event, callback);
+    on = (event: string, callback: (data: any) => void) => this.pubsub.subscribe(event, callback);
 }

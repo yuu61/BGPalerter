@@ -1,9 +1,12 @@
 import axios from "redaxios";
+import type {UserConfig} from "../types";
 
 export default class Config {
     static configVersion = 3;
 
-    constructor(params) {
+    declare default: UserConfig;
+
+    constructor(params?: unknown) {
         this.default = {
             configVersion: Config.configVersion,
             environment: "production",
@@ -127,6 +130,7 @@ export default class Config {
                 }
             ],
             notificationIntervalSeconds: 86400,
+            // @ts-expect-error the parameter used by the monitors is alertOnlyOnce
             alarmOnlyOnce: false,
             monitoredPrefixesFiles: ["prefixes.yml"],
             persistStatus: true,
@@ -155,7 +159,7 @@ export default class Config {
     };
 
     downloadDefault = () => {
-        return axios({
+        return axios<any>({
             url: "https://raw.githubusercontent.com/nttgin/BGPalerter/main/config.yml.example",
             method: "GET",
             responseType: "blob" // important
@@ -163,11 +167,11 @@ export default class Config {
             .then(response => response.data);
     };
 
-    retrieve = () => {
+    retrieve = (): UserConfig => {
         throw new Error("The method retrieve must be implemented in the config connector");
     };
 
-    save = () => {
+    save: (config: UserConfig) => void = () => {
         throw new Error("The method save must be implemented in the config connector");
     };
 

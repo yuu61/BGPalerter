@@ -33,10 +33,21 @@
 import Uptime from "./uptime";
 import env from "../env";
 import RestApi from "../utils/restApi";
+import type {NextFunction, Request, Response} from "express";
+import type ConnectorFactory from "../connectorFactory";
+
+export interface UptimeApiParams {
+    useStatusCodes?: boolean;
+    host?: string;
+    port?: number;
+}
 
 export default class UptimeApi extends Uptime {
 
-    constructor(connectors, params) {
+    declare params: UptimeApiParams;
+    declare server: null;
+
+    constructor(connectors: ConnectorFactory, params: UptimeApiParams) {
         super(connectors, params);
         this.server = null;
         this.connectors = connectors;
@@ -52,8 +63,8 @@ export default class UptimeApi extends Uptime {
             });
     };
 
-    respond = (req, res, next) => {
-        res.contentType = "json";
+    respond = (req: Request, res: Response, next: NextFunction) => {
+        (res as any).contentType = "json";
         const response = this.getCurrentStatus();
         if (this.params.useStatusCodes && response.warning) {
             res.status(500);

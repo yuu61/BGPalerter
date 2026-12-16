@@ -32,10 +32,17 @@
 
 import Monitor from "./monitor";
 import ipUtils from "ip-sub";
+import type {MonitorParams} from "./monitor";
+import type Input from "../inputs/input";
+import type {AS} from "../model";
+import type {RpkiResult} from "../utils/rpkiUtils";
+import type {Alert, Announcement, Env, MatchedRule, Message} from "../types";
 
-export default class MonitorHijack extends Monitor {
+export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
 
-    constructor(name, channel, params, env, input) {
+    declare thresholdMinPeers: number;
+
+    constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
         this.thresholdMinPeers = params?.thresholdMinPeers ?? 2;
         this.updateMonitoredResources();
@@ -45,11 +52,11 @@ export default class MonitorHijack extends Monitor {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message) => {
+    filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts) => {
+    squashAlerts = (alerts: Alert<Announcement, RpkiResult>[]) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -66,21 +73,21 @@ export default class MonitorHijack extends Monitor {
         return false;
     };
 
-    validate = (message, matchedRule) => {
+    validate = (message: Announcement, matchedRule: MatchedRule) => {
         this.rpki.addToValidationQueue(message, matchedRule, this._validate);
     };
 
-    _validate = (result, message, matchedRule) => {
+    _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
         if (!result.valid) {
             this.publishAlert(message.originAS.getId() + "-" + message.prefix,
-                matchedRule.asn.getId(),
+                (matchedRule.asn as AS).getId(),
                 matchedRule,
                 message,
                 {...result});
         }
     };
 
-    monitor = (message) => {
+    monitor = (message: Announcement) => {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 

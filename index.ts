@@ -31,19 +31,37 @@
  */
 
 import {parseArgs} from "util";
+import type {ParseArgsConfig} from "util";
+import type {GeneratePrefixesParameters, PrefixList} from "./src/types";
 import fs from "fs";
 import yaml from "js-yaml";
 import {loadYaml} from "./src/utils/yaml";
 import os from "os";
 import {version} from "./package.json";
 
-const commonOptions = [
+interface CliOption {
+    short?: string;
+    long?: string;
+    type: "boolean" | "string";
+    description?: string;
+}
+
+interface CliCommand {
+    usage: string;
+    description: string;
+    required?: string[];
+    options: CliOption[];
+}
+
+type CommandName = "run" | "generate";
+
+const commonOptions: CliOption[] = [
     {short: "h", long: "help", type: "boolean", description: "Show help"},
     {short: "v", long: "version", type: "boolean", description: "Show version number"}
 ];
 
 // Options without a description are accepted but not shown in the help
-const commands = {
+const commands: Record<CommandName, CliCommand> = {
     run: {
         usage: "bgpalerter [options]",
         description: "Run BGPalerter (default)",
@@ -81,7 +99,7 @@ const commands = {
     }
 };
 
-const getHelp = (command) => {
+const getHelp = (command: CommandName) => {
     const {usage, description, options} = commands[command];
     const visible = options.filter(i => i.description);
     const flags = visible.map(i => [i.short && `-${i.short}`, i.long && `--${i.long}`].filter(Boolean).join(", "));
@@ -106,10 +124,10 @@ const getHelp = (command) => {
     ].join("\n");
 };
 
-const parseCli = (argv) => {
-    const command = argv[0] === "generate" ? "generate" : "run";
+const parseCli = (argv: string[]) => {
+    const command: CommandName = argv[0] === "generate" ? "generate" : "run";
     const spec = commands[command];
-    const options = {};
+    const options: ParseArgsConfig["options"] = {};
 
     for (const {short, long, type} of spec.options) {
         if (long) {
@@ -128,7 +146,7 @@ const parseCli = (argv) => {
         allowPositionals: true
     });
 
-    const params = {};
+    const params: Record<string, any> = {};
     for (const {short, long, type} of spec.options) {
         const key = short || long;
         const value = (long && values[long] !== undefined) ? values[long] : values[short];
@@ -163,11 +181,11 @@ const {command, params} = parseCli(process.argv.slice(2));
 
 switch (command) {
     case "generate":
-        const generatePrefixes = require("./src/generatePrefixesList");
+        const generatePrefixes: typeof import("./src/generatePrefixesList") = require("./src/generatePrefixesList");
         const debug = !!params.D;
         const historical = !!params.H;
-        let prefixes = null;
-        let monitoredASes = false;
+        let prefixes: string[] | null = null;
+        let monitoredASes: string[] | boolean = false;
         if (params.pf) {
             throw new Error("The argument --pf has been deprecated. Use -l instead");
         }
@@ -176,7 +194,7 @@ switch (command) {
         } else if (params.p) {
             prefixes = params.p.split(",");
         } else if (params.l) {
-            const fs = require("fs");
+            const fs: typeof import("fs") = require("fs");
             if (fs.existsSync(params.l)) {
                 prefixes = fs.readFileSync(params.l, "utf8").split(/\r?\n/).filter(i => i && true);
             } else {
@@ -192,7 +210,7 @@ switch (command) {
             monitoredASes = true;
         }
 
-        const inputParameters = {
+        const inputParameters: GeneratePrefixesParameters & { outputFile: string } = {
             asnList: (params.a) ? params.a.toString().split(",") : null,
             outputFile: params.o,
             exclude: (params.e) ? params.e.toString().split(",") : null,
@@ -207,7 +225,7 @@ switch (command) {
             upstreams: !!params.u,
             downstreams: !!params.n,
             getCurrentPrefixesList: () => {
-                return Promise.resolve(loadYaml(fs.readFileSync(params.o, "utf8")) || {});
+                return Promise.resolve(loadYaml<PrefixList>(fs.readFileSync(params.o, "utf8")) || {});
             }
         };
 
@@ -237,7 +255,7 @@ switch (command) {
         if (global.DRY_RUN) {
             console.log("Testing BGPalerter configuration. WARNING: remove -t option for production monitoring.");
         }
-        const Worker = require("./src/worker").default;
+        const Worker = (require("./src/worker") as typeof import("./src/worker")).default;
         module.exports = new Worker({
             configFile: params.c,
             volume: params.d,

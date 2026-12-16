@@ -1,9 +1,19 @@
 import express from "express";
+import type {Express, RequestHandler} from "express";
+import type {RestConfig} from "../types";
 
 export default class RestApi {
-    static _instance;
+    static _instance: RestApi;
 
-    constructor(params) {
+    declare params: RestConfig;
+    declare port: number;
+    declare host: string | null;
+    declare enabled: boolean;
+    declare urls: Record<string, RequestHandler>;
+    declare server: Express;
+    declare _serverPromise: Promise<void> | null;
+
+    constructor(params: RestConfig) {
 
         this.params = params;
         this.port = this.params.port || 8011;
@@ -21,7 +31,7 @@ export default class RestApi {
 
     _startServer = () => {
         if (!this._serverPromise) {
-            this._serverPromise = new Promise((resolve, reject) => {
+            this._serverPromise = new Promise<void>((resolve, reject) => {
                 try {
                     if (this.port) {
                         this.server = express();
@@ -43,7 +53,7 @@ export default class RestApi {
         return this._serverPromise;
     };
 
-    addUrl = (url, callback) => {
+    addUrl = (url: string, callback: RequestHandler): Promise<void> => {
         if (this.urls[url]) {
             return Promise.reject("The URL for the REST API already exists and cannot be replaced");
         } else {
