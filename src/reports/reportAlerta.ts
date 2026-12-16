@@ -109,9 +109,8 @@ export default class ReportAlerta extends Report {
     };
 
     getUserGroup = (group: string | string[]): string => {
-        const groups = this.params.urls || this.params.userGroups;
+        const groups = this.params.urls || this.params.userGroups || {};
 
-        // @ts-expect-error it throws if neither urls nor userGroups is configured
         return groups[group as string] || groups["default"];
     };
 

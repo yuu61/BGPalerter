@@ -81,9 +81,7 @@ export default class InputYml extends Input {
                     clearTimeout(this._watchPrefixFileTimer);
                 }
                 this._watchPrefixFileTimer = setTimeout(() => {
-                    this.prefixes = [];
-                    this.asns = [];
-                    this._loadPrefixes()
+                    this._loadPrefixes() // In case of error, the previous rules are still used
                         .then(() => this._change())
                         .catch(error => {
                             this.logger.log({
@@ -91,10 +89,10 @@ export default class InputYml extends Input {
                                 message: error
                             });
                         });
-                }, 5000);
+                }, global.EXTERNAL_DELAY_TEST || 5000);
             };
 
-            fs.watchFile(file, this._prefixFileWatcher);
+            fs.watchFile(file, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._prefixFileWatcher); // 5007 is the default of Node.js
         }
     };
 
@@ -145,8 +143,7 @@ export default class InputYml extends Input {
                                     .keys(monitoredPrefixesFile.options.monitorASns)
                                     .map(asn => {
                                         if (uniqueAsns[asn]) {
-                                            reject(new Error("Duplicate entry for monitored AS " + asn));
-                                            return;
+                                            throw new Error("Duplicate entry for monitored AS " + asn);
                                         }
                                         uniqueAsns[asn] = true;
                                         const item = Object.assign({
@@ -164,7 +161,6 @@ export default class InputYml extends Input {
                                         return item as MonitoredAS;
                                     });
 
-                                // @ts-expect-error with a duplicate entry, the list contains undefined
                                 newAsList = newAsList.concat(newAsnSet);
                             }
                         }
@@ -174,8 +170,7 @@ export default class InputYml extends Input {
                             .filter(i => i !== "options")
                             .map(i => {
                                 if (uniquePrefixes[i]) {
-                                    reject(new Error("Duplicate entry for " + i));
-                                    return;
+                                    throw new Error("Duplicate entry for " + i);
                                 }
                                 uniquePrefixes[i] = true;
                                 (monitoredPrefixesFile[i] as unknown as MonitoredPrefix).asn = new AS(monitoredPrefixesFile[i].asn);
@@ -187,10 +182,8 @@ export default class InputYml extends Input {
                                     excludeMonitors: [],
                                     includeMonitors: []
                                 }, monitoredPrefixesFile[i]) as unknown as MonitoredPrefix;
-                            })
-                            .filter(i => i !== null);
+                            });
 
-                        // @ts-expect-error with a duplicate entry, the list contains undefined (the filter above removes only null)
                         newPrefixList = newPrefixList.concat(monitoredPrefixes);
                     }
 
