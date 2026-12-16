@@ -10,11 +10,7 @@
         "module": "preserve",
         "resolveJsonModule": true,
         "skipLibCheck": true,
-
-        // Still to be enabled
-        "strict": true,
-        "strictNullChecks": false,
-        "useUnknownInCatchVariables": false
+        "strict": true
     },
     "include": ["index.ts", "src", "types"]
 }

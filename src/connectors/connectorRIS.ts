@@ -112,7 +112,7 @@ const acceptPrefix = (prefix: string, possibleRIS: boolean) => {
 export default class ConnectorRIS extends Connector {
 
     declare params: ConnectorRISParams;
-    declare ws: WebSocket | null;
+    declare ws: WebSocket | null; // Created by connect(), which is always called before the methods using "ws!"
     declare environment: string;
     declare subscription: Input | null;
     declare agent: unknown;
@@ -122,8 +122,8 @@ export default class ConnectorRIS extends Connector {
     declare instanceId: string;
     declare risSubscriptionDelay: number;
     declare url: string;
-    declare _timerCheckCanary: NodeJS.Timeout;
-    declare _timeoutFileChange: NodeJS.Timeout;
+    declare _timerCheckCanary?: NodeJS.Timeout;
+    declare _timeoutFileChange?: NodeJS.Timeout;
 
     constructor(name: string, params: ConnectorRISParams, env: Env) {
         super(name, params, env);
@@ -158,7 +158,7 @@ export default class ConnectorRIS extends Connector {
                 const peer = message["peer"];
                 const peerAS = message["peer_asn"];
                 const communities = message["community"] || [];
-                const timestamp = message["timestamp"] * 1000;
+                const timestamp = message["timestamp"]! * 1000;
                 let path: Path, originAS: AS | null;
 
                 if (message["path"] && message["path"].length) {
@@ -207,7 +207,7 @@ export default class ConnectorRIS extends Connector {
 
                 return components;
             } catch (error) {
-                throw new Error(`Error during transform (${this.name}): ` + error.message);
+                throw new Error(`Error during transform (${this.name}): ` + (error as Error).message);
             }
         } else if (message.type === "ris_error") {
             throw new Error("Error from RIS: " + message.data.message);
@@ -242,11 +242,11 @@ export default class ConnectorRIS extends Connector {
 
     _appendListeners = (resolve: (connected: boolean) => void, reject: (error?: unknown) => void) => {
         if (this._shouldCanaryMonitoringStart()) {
-            this.ws.on("message", this._messageToJsonCanary);
+            this.ws!.on("message", this._messageToJsonCanary);
         } else {
-            this.ws.on("message", this._messageToJson);
+            this.ws!.on("message", this._messageToJson);
         }
-        this.ws.on("close", (error) => {
+        this.ws!.on("close", (error) => {
 
             if (this.connected) {
                 this._disconnect("RIPE RIS disconnected (error: " + error + "). Read more at https://github.com/nttgin/BGPalerter/blob/main/docs/ris-disconnections.md");
@@ -255,10 +255,10 @@ export default class ConnectorRIS extends Connector {
                 reject();
             }
         });
-        this.ws.on("error", error => {
+        this.ws!.on("error", error => {
             this._error(`${this.name} ${error.message} (instance:${this.instanceId} connection:${error.connection})`);
         });
-        this.ws.on("open", data => this._openConnect(resolve, data));
+        this.ws!.on("open", data => this._openConnect(resolve, data));
     };
 
     connect = () =>
@@ -294,7 +294,7 @@ export default class ConnectorRIS extends Connector {
     };
 
     _subscribeToAll = (input: Input) => {
-        return this.ws.send(JSON.stringify({
+        return this.ws!.send(JSON.stringify({
             type: "ris_subscribe",
             data: this.params.subscription
         }));
@@ -345,7 +345,7 @@ export default class ConnectorRIS extends Connector {
 
             filteredBeacons = []; // No beacons to filter
 
-            return this.ws.send(JSON.stringify({
+            return this.ws!.send(JSON.stringify({
                 type: "ris_subscribe",
                 data: params
             }));
@@ -365,7 +365,7 @@ export default class ConnectorRIS extends Connector {
                         return !ipUtils.isEqualPrefix(p.prefix, prefix) && !ipUtils.isSubnet(p.prefix, prefix);
                     });
 
-                    this.ws.send(JSON.stringify({
+                    this.ws!.send(JSON.stringify({
                         type: "ris_subscribe",
                         data: params
                     }))
@@ -402,7 +402,7 @@ export default class ConnectorRIS extends Connector {
 
                 params.path = `${asnString}\$`;
 
-                this.ws.send(JSON.stringify({
+                this.ws!.send(JSON.stringify({
                     type: "ris_subscribe",
                     data: params
                 }))
@@ -418,7 +418,7 @@ export default class ConnectorRIS extends Connector {
             return batchPromises(1, selectedBeacons, prefix => {
                 return new Promise((resolve, reject) => {
                     this.canaryBeacons[prefix] = true;
-                    this.ws.send(JSON.stringify({
+                    this.ws!.send(JSON.stringify({
                         type: "ris_subscribe",
                         data: {
                             moreSpecific: false,

@@ -28,12 +28,12 @@ export interface MonitorROASParams extends MonitorParams {
     toleranceDeletedRoasTA?: number | Tolerance;
 }
 
-interface ExpiringItems {
-    type?: "roa" | "chain";
-    expiring?: string[];
-}
+// Empty if enableAdvancedRpkiStats is false
+type ExpiringItems =
+    { type: "roa" | "chain", expiring: string[] }
+    | { type?: undefined, expiring?: undefined };
 
-interface RoasExtra extends ExpiringItems {
+type RoasExtra = ExpiringItems & {
     subType: "ta-malfunction" | "ta-expire" | "roa-expire" | "roa-diff";
     rpkiMetadata: Metadata;
     ta?: string;
@@ -46,7 +46,7 @@ interface RoasExtra extends ExpiringItems {
     disappearedPercentage?: number;
     expiredPercentage?: number;
     expiringVrps?: number;
-}
+};
 
 const getTaToleranceDict = (tolerance: number | Tolerance): Tolerance => {
     if (typeof (tolerance) === "number") {
@@ -83,7 +83,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
     declare toleranceDeletedRoasTA: Tolerance;
     declare timesDeletedTAs: Record<string, number>;
     declare seenTAs: Record<string, boolean>;
-    declare _oldVrps: Vrp[];
+    declare _oldVrps?: Vrp[];
 
     constructor(name: string, channel: string, params: MonitorROASParams, env: Env, input: Input) {
         super(name, channel, params, env, input);
@@ -143,7 +143,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
             times[ta] = 0;
         }
 
-        for (let vrp of vrps) {
+        for (let vrp of vrps as { ta: string }[]) { // Without ta, the VRPs are counted as "undefined", which never triggers an alert
             times[vrp.ta] = times[vrp.ta] || 0;
             times[vrp.ta]++;
             this.seenTAs[vrp.ta] = true;
@@ -282,7 +282,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
             const items = vrps.slice(0, 40).filter(vrp => vrp && vrp?.expires);
 
             return batchPromises(1, items, vrp => {
-                return this.rpki.getExpiringElements(vrp, vrp?.expires)
+                return this.rpki.getExpiringElements(vrp, vrp?.expires!)
                     .then(expiring => {
                         for (let item of expiring) {
                             uniqItems[item.hash_id] = item;
@@ -422,6 +422,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> { // The mat
                 const asns = this.monitored.asns.map(i => i.asn.getValue());
                 let alerts: string[] = [];
                 if (!this.checkOnlyASns) {
+                    // @ts-expect-error in case of error it returns undefined, and then _diffVrpsAs fails too
                     alerts = this._diffVrpsPrefixes(this._oldVrps, newVrps, prefixesIn);
                 }
                 for (let asn of asns) {

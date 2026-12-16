@@ -117,7 +117,7 @@ export default class ReportSyslog extends Report {
                     message: `[reportSyslog] sending report to: ${this.host}`
                 });
 
-                this.client.log(message, {}, error => {
+                this.client!.log(message, {}, error => {
                     if (error) {
                         this.logger.log({
                             level: "error",

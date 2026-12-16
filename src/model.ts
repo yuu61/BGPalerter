@@ -81,7 +81,7 @@ export class AS {
     declare _valid: boolean | null;
 
     constructor(numbers: number | string | (number | string)[]) {
-        this.numbers = null;
+        this.numbers = null!; // It is always set, otherwise the constructor throws
         this.ASset = false;
         this._valid = null;
 

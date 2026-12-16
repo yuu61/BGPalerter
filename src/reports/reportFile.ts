@@ -43,7 +43,7 @@ export interface ReportFileParams extends ReportParams {
 export default class ReportFile extends Report {
 
     declare params: ReportFileParams;
-    declare persistAlerts: boolean;
+    declare persistAlerts?: boolean;
     declare alertsDirectory: string;
     declare latestTimestamps: string[];
     declare timestampsBacklogSize: number;
@@ -52,6 +52,7 @@ export default class ReportFile extends Report {
         super(channels, params, env);
 
         this.persistAlerts = params.persistAlertData;
+        // Without alertDataDirectory this is "undefined" (a string), hence the check below never detects that it is missing
         this.alertsDirectory = env.config.volume + params.alertDataDirectory;
         if (this.persistAlerts && !this.alertsDirectory) {
             this.persistAlerts = false;

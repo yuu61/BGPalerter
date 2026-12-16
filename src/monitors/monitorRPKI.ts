@@ -58,7 +58,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
     declare cacheValidPrefixesMs: number;
     declare seenRpkiValidAnnouncementsKey: string;
     declare seenRpkiValidAnnouncements: Record<string, { date: number, rpkiValid: boolean }>;
-    declare seenRpkiValidAnnouncementsTimer: NodeJS.Timeout;
+    declare seenRpkiValidAnnouncementsTimer?: NodeJS.Timeout;
     declare queue: unknown[];
 
     constructor(name: string, channel: string, params: MonitorRPKIParams, env: Env, input: Input) {

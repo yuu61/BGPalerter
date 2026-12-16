@@ -218,7 +218,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
 
     };
 
-    const generateRule = (prefix: string, asn: string | null, ignoreMorespecifics: boolean, description: string | null, excludeDelegated: boolean) =>
+    const generateRule = (prefix: string, asn: string | null, ignoreMorespecifics: boolean, description: string | null, excludeDelegated?: boolean) =>
         getMultipleOrigins(prefix)
             .then(asns => {
 
@@ -276,7 +276,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                             const validityPeriodDays = (historical) ?
                                 (3600 * 1000 * 24 * 7) : // 7 days
                                 (3600 * 1000 * 28); // 28 hours (1 day and 4 hours margin)
-                            return latest.getTime() + validityPeriodDays > new Date().getTime();
+                            return latest!.getTime() + validityPeriodDays > new Date().getTime();
                         });
                 }
                 return [];
@@ -321,7 +321,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             });
     };
 
-    const getBaseRules = (prefixes: string[] | null): Promise<string[]> => {
+    const getBaseRules = (prefixes?: string[] | null): Promise<string[]> => {
         if (prefixes) {
             return batchPromises(40, prefixes, p => {
                 return generateRule(p, null, false, null, false);
@@ -329,7 +329,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                 .then(() => prefixes);
         } else {
             let prefixes: string[] = [];
-            return batchPromises(1, asnList, asn => {
+            return batchPromises(1, asnList!, asn => { // One between prefixes and asnList is always defined
                 return getAnnouncedPrefixes(asn)
                     .catch(error => {
                         logger(`It was not possible to retrieve the announced prefixes of ${asn}. ${error}`);
@@ -393,7 +393,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
 
             let createASesRules: string[] = [];
             if (monitoredASes === true) {
-                createASesRules = asnList;
+                createASesRules = asnList!; // Not used if there is no asnList
             } else if ((monitoredASes as string[]).length) {
                 createASesRules = monitoredASes as string[];
             }
@@ -431,7 +431,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             }
 
             return (append)
-                ? getCurrentPrefixesList()
+                ? getCurrentPrefixesList!() // Required by append
                     .then(current => merge(current, generateList, {
                         arrayMerge: (destinationArray, sourceArray) => {
                             return [...new Set([...destinationArray, ...sourceArray])];

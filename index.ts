@@ -39,7 +39,7 @@ import {loadYaml} from "./src/utils/yaml";
 import os from "os";
 import {version} from "./package.json";
 
-interface CliOption {
+interface CliOption { // At least one between short and long is required
     short?: string;
     long?: string;
     type: "boolean" | "string";
@@ -148,8 +148,8 @@ const parseCli = (argv: string[]) => {
 
     const params: Record<string, any> = {};
     for (const {short, long, type} of spec.options) {
-        const key = short || long;
-        const value = (long && values[long] !== undefined) ? values[long] : values[short];
+        const key = short || long!;
+        const value = (long && values[long] !== undefined) ? values[long] : values[short!];
 
         if (type === "string" && value === true) {
             console.error(`${getHelp(command)}\n\nNot enough arguments following: ${key}`);

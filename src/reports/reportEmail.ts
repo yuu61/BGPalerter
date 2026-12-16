@@ -49,7 +49,7 @@ export default class ReportEmail extends Report {
     declare emailTemplates: emailTemplates;
     declare templates: Record<string, string>;
     declare emailBacklog: SendMailOptions[];
-    declare transporter: Transporter;
+    declare transporter?: Transporter; // Undefined if the report is not enabled
 
     constructor(channels: string[], params: ReportEmailParams, env: Env) {
         super(channels, params, env);
@@ -99,6 +99,7 @@ export default class ReportEmail extends Report {
     getUserGroup = (group: string | string[]): string[] => {
         const groups = this.params.notifiedEmails || this.params.userGroups;
 
+        // @ts-expect-error it throws if neither notifiedEmails nor userGroups is configured
         return groups[group as string] || groups["default"];
     };
 
@@ -135,7 +136,7 @@ export default class ReportEmail extends Report {
     };
 
     _sendEmail = (email: SendMailOptions) => {
-        this.transporter
+        this.transporter!
             .sendMail(email)
             .catch(error => {
                 this.logger.log({

@@ -84,7 +84,7 @@ export default class Monitor<M = any, E = any> {
         checkFadeOffGroups: number;
         fadeOff: number;
     };
-    declare _persistStatusTimer: NodeJS.Timeout;
+    declare _persistStatusTimer?: NodeJS.Timeout;
 
     constructor(name: string, channel: string, params: MonitorParams, env: Env, input: Input) {
         this.config = env.config;
@@ -110,7 +110,7 @@ export default class Monitor<M = any, E = any> {
         this.internalConfig = {
             notificationInterval: (this.params.notificationIntervalSeconds || this.config.notificationIntervalSeconds || 14400) * 1000,
             checkFadeOffGroups: (this.config.checkFadeOffGroupsSeconds || 30) * 1000,
-            fadeOff: this.config.fadeOffSeconds * 1000 || 60 * 6 * 1000
+            fadeOff: this.config.fadeOffSeconds! * 1000 || 60 * 6 * 1000 // NaN if undefined, hence the default is used
         };
 
         setInterval(this._publishFadeOffGroups, this.internalConfig.checkFadeOffGroups);
@@ -309,7 +309,7 @@ export default class Monitor<M = any, E = any> {
         return null;
     };
 
-    _filterMatched = (verbose: boolean) => {
+    _filterMatched = (verbose?: boolean) => {
         return (matched: MonitoredPrefix): VerboseMatch | MonitoredPrefix | null => {
             if (matched) {
                 const included = matched.includeMonitors.length > 0

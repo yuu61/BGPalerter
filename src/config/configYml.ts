@@ -10,9 +10,9 @@ type UserGroups = Record<string, Record<string, unknown>>;
 
 export default class ConfigYml extends Config {
     declare configFile: string;
-    declare groupsFile: string;
-    declare _groupsFileWatcher: (() => void) | null;
-    declare _watchPrefixFileTimer: NodeJS.Timeout;
+    declare groupsFile?: string;
+    declare _groupsFileWatcher?: (() => void) | null;
+    declare _watchPrefixFileTimer?: NodeJS.Timeout;
 
     constructor(params?: unknown) {
         super(params);
@@ -45,7 +45,7 @@ export default class ConfigYml extends Config {
 
                 return config;
             } catch (error) {
-                throw new Error("The file " + this.configFile + " is not valid yml: " + error.message.split(":")[0]);
+                throw new Error("The file " + this.configFile + " is not valid yml: " + (error as Error).message.split(":")[0]);
             }
         } else {
             console.log("Impossible to load config.yml. A default configuration file has been generated.");
@@ -77,6 +77,7 @@ export default class ConfigYml extends Config {
                 const name = report.file;
                 const groups = userGroups[name];
                 if (userGroups[name]) {
+                    // @ts-expect-error it throws if the report has no params, and the configuration is not loaded
                     report.params.userGroups = groups;
                 }
             }
@@ -86,13 +87,14 @@ export default class ConfigYml extends Config {
                     clearTimeout(this._watchPrefixFileTimer);
                 }
                 this._watchPrefixFileTimer = setTimeout(() => {
-                    const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
+                    const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile!, "utf8")) || {};
 
                     for (let report of config.reports) {
                         const name = report.file;
                         const groups = userGroups[name];
 
                         if (userGroups[name]) {
+                            // @ts-expect-error it throws if the report has no params
                             report.params.userGroups = groups;
                         }
                     }

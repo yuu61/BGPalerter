@@ -40,8 +40,8 @@ export default class Consumer {
 
     declare logger: Logger;
     declare connectors: Record<string, ConnectorConstructor>;
-    declare monitors: Monitor<any, any>[];
-    declare reports: Report[];
+    declare monitors?: Monitor<any, any>[]; // Undefined if the constructor of a monitor fails
+    declare reports?: Report[]; // Undefined if the constructor of a monitor or a report fails
 
     constructor(env: Env, input: Input) {
         this.logger = env.logger;
@@ -77,6 +77,7 @@ export default class Consumer {
                 const messagesRaw = data.message;
                 const messages = this.connectors[connector].transform(messagesRaw) || [];
 
+                // @ts-expect-error it throws if there are no monitors, the error is logged for each group of messages
                 for (let monitor of this.monitors) {
 
                     try {
@@ -96,7 +97,7 @@ export default class Consumer {
                     } catch (error) {
                         this.logger.log({
                             level: "error",
-                            message: error.message
+                            message: (error as Error).message
                         });
                     }
                 }
@@ -104,7 +105,7 @@ export default class Consumer {
         } catch (error) {
             this.logger.log({
                 level: "error",
-                message: error.message
+                message: (error as Error).message
             });
         }
     };

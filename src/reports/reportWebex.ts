@@ -58,6 +58,7 @@ export default class ReportWebex extends Report {
     getUserGroup = (group: string | string[]): string => {
         const groups = this.params.hooks || this.params.userGroups;
 
+        // @ts-expect-error it throws if neither hooks nor userGroups is configured
         return groups[group as string] || groups["default"];
     };
 
