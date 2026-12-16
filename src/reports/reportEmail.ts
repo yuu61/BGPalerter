@@ -97,9 +97,8 @@ export default class ReportEmail extends Report {
 
 
     getUserGroup = (group: string | string[]): string[] => {
-        const groups = this.params.notifiedEmails || this.params.userGroups;
+        const groups = this.params.notifiedEmails || this.params.userGroups || {};
 
-        // @ts-expect-error it throws if neither notifiedEmails nor userGroups is configured
         return groups[group as string] || groups["default"];
     };
 
