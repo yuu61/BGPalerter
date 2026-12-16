@@ -615,6 +615,41 @@ describe("Failures", () => {
         }
     }).timeout(asyncTimeout);
 
+    it("the host of the REST API is not specified", async () => {
+        const net = require("node:net");
+        const RestApi = require("../src/utils/restApi").default;
+        const {listen} = net.Server.prototype;
+        const servers = [];
+        net.Server.prototype.listen = function (...params) {
+            servers.push(this);
+
+            return listen.apply(this, params);
+        };
+        const getAddress = async params => {
+            RestApi._instance = null; // It is a singleton
+            await new RestApi(params).addUrl("/test", () => null);
+
+            return servers.at(-1).address().address;
+        };
+        const {_instance: instance} = RestApi;
+
+        try {
+            expect(await getAddress({port: 18011})).to.be.oneOf(["127.0.0.1", "::1"]);
+            expect(await getAddress({port: 18012, host: undefined})).to.be.oneOf(["127.0.0.1", "::1"]);
+            expect(await getAddress({port: 18013, host: "localhost"})).to.be.oneOf(["127.0.0.1", "::1"]);
+
+            // Public only if explicitly requested
+            expect(await getAddress({port: 18014, host: null})).to.be.oneOf(["0.0.0.0", "::"]);
+            expect(await getAddress({port: 18015, host: "0.0.0.0"})).to.equal("0.0.0.0");
+        } finally {
+            net.Server.prototype.listen = listen;
+            RestApi._instance = instance;
+            for (const server of servers) {
+                server.close();
+            }
+        }
+    });
+
     it("reportSyslog has no default template", async () => {
         const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");

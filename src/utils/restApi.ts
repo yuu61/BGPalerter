@@ -16,7 +16,7 @@ export default class RestApi {
     constructor(params: RestConfig) {
         this.params = params;
         this.port = this.params.port || 8011;
-        this.host = this.params.host || null;
+        this.host = this.params.host === undefined ? "localhost" : this.params.host || null;
         this.enabled = false;
         this.urls = {};
         this._serverPromise = null;
@@ -35,7 +35,7 @@ export default class RestApi {
                 try {
                     if (this.port) {
                         this.server = express();
-                        // Without host, it listens on all the addresses
+                        // If the host is null, it listens on all the addresses
                         this.server.listen(this.port, (this.host || undefined) as string, () => {
                             this.enabled = true;
                             resolve();
