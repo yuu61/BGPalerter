@@ -1,4 +1,4 @@
-type Subscriber = (content: any, channel: string) => void;
+type Subscriber = (content: any, channel: string) => unknown; // It can return a promise
 
 export default class PubSub {
     declare callbacks: Record<string, Subscriber[]>;
@@ -15,8 +15,7 @@ export default class PubSub {
     publish(channel: string, content: unknown) {
         for (let clb of this.callbacks[channel] || []) {
             new Promise(function (resolve, reject) {
-                clb(content, channel);
-                resolve(true);
+                resolve(clb(content, channel)); // If it is a promise, catch() handles also its errors
             })
                 .catch(console.log);
         }

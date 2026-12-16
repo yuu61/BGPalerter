@@ -31,6 +31,7 @@
  */
 
 const chai = require("chai");
+const dgram = require("dgram");
 const fs = require("fs");
 const http = require("http");
 const {WebSocketServer} = require("ws");
@@ -159,7 +160,20 @@ describe("Failures", function () {
             matches: [64498]
         });
 
+        // The other files are watched too
+        writeList("b.yml", [["198.51.100.0/24", 64497], ["203.0.113.0/24", 64497]], [64499]);
+        await eventually(() => expect(changes).to.equal(3));
+        expect(getState()).to.deep.equal({
+            asns: [64498, 64499],
+            prefixes: ["192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"],
+            matches: [64498]
+        });
+
         input.stopWatching();
+        writeList("a.yml", [["192.0.2.0/24", 64496]], [64496]);
+        writeList("b.yml", [["198.51.100.0/24", 64497]], [64497]);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        expect(changes).to.equal(3);
     })
         .timeout(asyncTimeout);
 
@@ -193,4 +207,107 @@ describe("Failures", function () {
             expect(received).to.deep.equal(["test"]);
         });
     }
+
+    it("a monitor and a report cannot be created", async function () {
+        const Consumer = require("../src/consumer").default;
+        const Monitor = require("../src/monitors/monitor").default;
+        const MonitorVisibility = require("../src/monitors/monitorVisibility").default;
+        const Report = require("../src/reports/report").default;
+        const monitored = [];
+        const received = [];
+
+        class NextMonitor extends Monitor {
+            filter = () => true;
+            monitor = (message) => Promise.resolve(monitored.push(message));
+        }
+
+        class WrongReport {
+            constructor() {
+                throw new Error("wrong report");
+            }
+        }
+
+        class NextReport extends Report {
+            report = (channel, content) => received.push(content.message);
+        }
+
+        const env = getEnv({
+            connectors: [{name: "tes", class: {transform: message => [message]}}],
+            monitors: [
+                {class: MonitorVisibility, name: "wrong", channel: "visibility", params: {threshold: 10}},
+                {class: NextMonitor, name: "next", channel: "hijack", params: {}}
+            ],
+            reports: [
+                {class: WrongReport, channels: ["hijack"], params: {}},
+                {class: NextReport, channels: ["hijack"], params: {}}
+            ]
+        });
+        const input = {onChange: () => null, getMonitoredPrefixes: () => []};
+        const consumer = new Consumer(env, input);
+
+        expect(env.errors).to.deep.equal([
+            "The parameter threshold has been replaced by thresholdMinPeers and it will be soon deprecated.",
+            "wrong report"
+        ]);
+        expect(consumer.monitors.map(i => i.name)).to.deep.equal(["next"]);
+        expect(consumer.reports.length).to.equal(1);
+
+        env.pubSub.publish("data", [{connector: "tes", message: "test"}]);
+        expect(monitored).to.deep.equal(["test"]);
+
+        env.pubSub.publish("hijack", {message: "test", data: []});
+        expect(received).to.deep.equal(["test"]);
+        expect(env.errors.length).to.equal(2);
+    });
+
+    it("reportSyslog has no default template", async function () {
+        const ReportSyslog = require("../src/reports/reportSyslog").default;
+        const server = dgram.createSocket("udp4");
+        const received = [];
+
+        server.on("message", message => received.push(message.toString()));
+        await new Promise(resolve => server.bind(0, "127.0.0.1", resolve));
+
+        const env = getEnv();
+        const report = new ReportSyslog(["hijack", "software-update"], {
+            host: "127.0.0.1",
+            port: server.address().port,
+            transport: "udp",
+            templates: {hijack: "hijack template: ${summary}"}
+        }, env);
+        const getContent = message => ({message, data: [{matchedRule: {}, matchedMessage: {}}]});
+
+        env.pubSub.publish("software-update", getContent("new version"));
+        await eventually(() => expect(received.length).to.equal(1), 3000);
+        expect(received[0]).to.contain("new version");
+
+        // In case of other errors, the process is not stopped and the error is logged
+        report.parseTemplate = () => {
+            throw new Error("wrong template");
+        };
+        env.pubSub.publish("software-update", getContent("new version"));
+        await eventually(() => expect(env.errors).to.deep.equal(["Syslog: Error: wrong template"]), 3000);
+
+        report.client.close();
+        server.close();
+    })
+        .timeout(asyncTimeout);
+
+    it("a report fails asynchronously", async function () {
+        const pubSub = new PubSub();
+        const log = console.log;
+        const logged = [];
+        console.log = message => logged.push(message);
+
+        try {
+            // Without handling the error, the process would be stopped
+            pubSub.subscribe("hijack", () => Promise.reject(new Error("asynchronous error")));
+            pubSub.publish("hijack", {});
+            await new Promise(resolve => setTimeout(resolve, 50));
+        } finally {
+            console.log = log;
+        }
+
+        expect(logged.map(i => i.message)).to.deep.equal(["asynchronous error"]);
+    });
 });

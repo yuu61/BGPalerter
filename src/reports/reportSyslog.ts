@@ -41,7 +41,7 @@ export interface ReportSyslogParams extends ReportParams {
     host: string;
     port: number;
     transport?: "tcp" | "udp";
-    templates: Record<string, string>;
+    templates?: Record<string, string>;
 }
 
 export default class ReportSyslog extends Report {
@@ -67,8 +67,9 @@ export default class ReportSyslog extends Report {
     }
 
     _getMessage = (channel: string, content: AlertGroup) => {
-        // @ts-expect-error without a default template, an alert of a channel not configured stops the process with a TypeError (the promise returned by report() is not handled)
-        return this.parseTemplate(this.params.templates[channel] || this.params.templates["default"], this.getContext(channel, content));
+        const template = this.params.templates?.[channel] || this.params.templates?.["default"] || "${summary}";
+
+        return this.parseTemplate(template, this.getContext(channel, content));
     };
 
     _connectToSyslog = () => {
@@ -125,6 +126,12 @@ export default class ReportSyslog extends Report {
                             message: "Syslog: " + error
                         });
                     }
+                });
+            })
+            .catch(error => {
+                this.logger.log({
+                    level: "error",
+                    message: "Syslog: " + error
                 });
             });
     };

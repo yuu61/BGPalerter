@@ -40,8 +40,8 @@ export default class Consumer {
 
     declare logger: Logger;
     declare connectors: Record<string, ConnectorConstructor>;
-    declare monitors?: Monitor<any, any>[]; // Undefined if the constructor of a monitor fails
-    declare reports?: Report[]; // Undefined if the constructor of a monitor or a report fails
+    declare monitors: Monitor<any, any>[];
+    declare reports: Report[];
 
     constructor(env: Env, input: Input) {
         this.logger = env.logger;
@@ -51,22 +51,32 @@ export default class Consumer {
             this.connectors[connector.name] = connector.class;
         }
 
-        try {
+        this.monitors = this._createAll(env.config.monitors,
+            monitor => new monitor.class(monitor.name, monitor.channel, monitor.params || {}, env, input));
 
-            this.monitors = env.config.monitors
-                .map(monitor => new monitor.class(monitor.name, monitor.channel, monitor.params || {}, env, input));
+        this.reports = this._createAll(env.config.reports,
+            report => new report.class(report.channels, report.params || {}, env));
 
-            this.reports = env.config.reports
-                .map(report => new report.class(report.channels, report.params || {}, env));
-
-        } catch (error) {
-            this.logger.log({
-                level: "error",
-                message: error
-            });
-        }
         process.on("message", this.dispatch);
         env.pubSub.subscribe("data", this.dispatch);
+    };
+
+    // If one of the components cannot be created, the error is logged and the others are created anyway
+    _createAll = <D, C>(definitions: D[], create: (definition: D) => C): C[] => {
+        const components: C[] = [];
+
+        for (let definition of definitions) {
+            try {
+                components.push(create(definition));
+            } catch (error) {
+                this.logger.log({
+                    level: "error",
+                    message: error
+                });
+            }
+        }
+
+        return components;
     };
 
     dispatch = (buffer: BufferItem[]) => {
@@ -77,7 +87,6 @@ export default class Consumer {
                 const messagesRaw = data.message;
                 const messages = this.connectors[connector]!.transform(messagesRaw) || [];
 
-                // @ts-expect-error it throws if there are no monitors, the error is logged for each group of messages
                 for (let monitor of this.monitors) {
 
                     try {

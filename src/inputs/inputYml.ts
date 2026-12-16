@@ -41,10 +41,8 @@ import type {Env, MonitoredAS, MonitoredPrefix, PathRule, PrefixList, PrefixList
 export default class InputYml extends Input {
 
     declare options: PrefixListOptions;
-    declare watcherSet: boolean;
     declare defaultPrefixFile?: string;
-    declare _watchedPrefixFile?: string | null;
-    declare _prefixFileWatcher?: (() => void) | null;
+    declare _watchedPrefixFiles: string[];
     declare _watchPrefixFileTimer?: NodeJS.Timeout;
 
     constructor(env: Env) {
@@ -52,7 +50,7 @@ export default class InputYml extends Input {
         this.prefixes = [];
         this.asns = [];
         this.options = {};
-        this.watcherSet = false;
+        this._watchedPrefixFiles = [];
 
         if (!this.config.monitoredPrefixesFiles || this.config.monitoredPrefixesFiles.length === 0) {
             throw new Error("The monitoredPrefixesFiles key is missing in the config file");
@@ -71,38 +69,36 @@ export default class InputYml extends Input {
         return this._loadPrefixes();
     };
 
-    _watchPrefixFile = (file: string) => {
-        if (!this.watcherSet) {
-            this.watcherSet = true;
-            this._watchedPrefixFile = file;
+    // Used for all the files, since they are always loaded together
+    _prefixFileWatcher = () => {
+        if (this._watchPrefixFileTimer) {
+            clearTimeout(this._watchPrefixFileTimer);
+        }
+        this._watchPrefixFileTimer = setTimeout(() => {
+            this._loadPrefixes() // In case of error, the previous rules are still used
+                .then(() => this._change())
+                .catch(error => {
+                    this.logger.log({
+                        level: "error",
+                        message: error
+                    });
+                });
+        }, global.EXTERNAL_DELAY_TEST || 5000);
+    };
 
-            this._prefixFileWatcher = () => {
-                if (this._watchPrefixFileTimer) {
-                    clearTimeout(this._watchPrefixFileTimer);
-                }
-                this._watchPrefixFileTimer = setTimeout(() => {
-                    this._loadPrefixes() // In case of error, the previous rules are still used
-                        .then(() => this._change())
-                        .catch(error => {
-                            this.logger.log({
-                                level: "error",
-                                message: error
-                            });
-                        });
-                }, global.EXTERNAL_DELAY_TEST || 5000);
-            };
+    _watchPrefixFile = (file: string) => {
+        if (!this._watchedPrefixFiles.includes(file)) {
+            this._watchedPrefixFiles.push(file);
 
             fs.watchFile(file, {interval: global.EXTERNAL_DELAY_TEST || 5007}, this._prefixFileWatcher); // 5007 is the default of Node.js
         }
     };
 
     stopWatching = () => {
-        if (this.watcherSet && this._watchedPrefixFile && this._prefixFileWatcher) {
-            fs.unwatchFile(this._watchedPrefixFile, this._prefixFileWatcher);
-            this.watcherSet = false;
-            this._watchedPrefixFile = null;
-            this._prefixFileWatcher = null;
+        for (let file of this._watchedPrefixFiles) {
+            fs.unwatchFile(file, this._prefixFileWatcher);
         }
+        this._watchedPrefixFiles = [];
     };
 
     _loadPrefixes = () =>
