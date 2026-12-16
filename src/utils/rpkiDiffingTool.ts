@@ -38,7 +38,7 @@ function diff(vrpsOld: Vrp[], vrpsNew: Vrp[], asn: number | number[], prefixesIn
         index[key].push(vrp);
     }
 
-    return Object.values(index).filter(i => i.length === 1).map(i => i[0]);
+    return Object.values(index).filter(i => i.length === 1).map(i => i[0]!);
 }
 
 export {

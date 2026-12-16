@@ -33,7 +33,7 @@
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
 import type Input from "../inputs/input";
-import type {Alert, Announcement, Env, Message, MonitoredPrefix, PathRule} from "../types";
+import type {Alert, Announcement, Env, Message, MonitoredPrefix, NonEmptyArray, PathRule} from "../types";
 
 interface PathExtra {
     lengthViolation: boolean;
@@ -50,16 +50,16 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
         this.updateMonitoredResources();
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredPrefixes();
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts: Alert<Announcement, PathExtra>[]) => {
-        alerts = alerts.filter(i => i.matchedRule && i.matchedRule.path);
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, PathExtra>>) => {
+        alerts = alerts.filter(i => i.matchedRule && i.matchedRule.path) as typeof alerts; // All the alerts have a path, see monitor()
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -114,7 +114,7 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
         }
     };
 
-    monitor = (message: Announcement) => {
+    override monitor = (message: Announcement) => {
 
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);

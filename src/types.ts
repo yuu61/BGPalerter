@@ -1,4 +1,5 @@
 // Types shared by connectors, monitors, and reports
+// "exactOptionalPropertyTypes" is enabled: "| undefined" marks the optional properties that can also be explicitly set to undefined
 
 import type {AS, Path} from "./model";
 import type RpkiUtils from "./utils/rpkiUtils";
@@ -9,6 +10,9 @@ import type Input from "./inputs/input";
 import type Monitor from "./monitors/monitor";
 import type Report from "./reports/report";
 import type Config from "./config/config";
+
+
+export type NonEmptyArray<T> = [T, ...T[]];
 
 
 // Logging
@@ -31,20 +35,20 @@ export interface Announcement {
     type: "announcement";
     prefix: string;
     peer: string;
-    peerAS?: string;
+    peerAS?: string | undefined;
     path: Path;
     originAS: AS;
     nextHop: string | null;
     aggregator: unknown;
     timestamp?: number;
-    communities?: unknown[];
+    communities?: unknown[] | undefined;
 }
 
 export interface Withdrawal {
     type: "withdrawal";
     prefix: string;
     peer: string | null;
-    peerAS?: string;
+    peerAS?: string | undefined;
     path?: undefined;
     originAS?: undefined;
     timestamp?: number;
@@ -98,7 +102,7 @@ export interface PrefixRule {
     description: string;
     asn: number | string | (number | string)[];
     ignoreMorespecifics: boolean;
-    ignore?: boolean;
+    ignore?: boolean | undefined;
     group?: string | string[];
     includeMonitors?: string[];
     excludeMonitors?: string[];
@@ -113,7 +117,7 @@ export interface ASRule {
 }
 
 export interface PrefixListOptions {
-    monitorASns?: Record<string, ASRule>;
+    monitorASns?: Record<string, ASRule> | undefined;
     generate?: GeneratePrefixesParameters;
 }
 
@@ -122,11 +126,11 @@ export type PrefixList = Record<string, PrefixRule> & { options?: PrefixListOpti
 export interface GeneratePrefixesParameters {
     asnList?: string[] | null;
     exclude?: string[] | null;
-    excludeDelegated?: boolean;
+    excludeDelegated?: boolean | undefined;
     prefixes?: string[] | null;
-    monitoredASes?: string[] | boolean;
+    monitoredASes?: string[] | boolean | undefined;
     debug?: boolean;
-    historical?: boolean;
+    historical?: boolean | undefined;
     group?: string | null;
     append?: boolean;
     logger?: ((...messages: unknown[]) => void) | null;
@@ -165,7 +169,7 @@ export interface AlertGroup {
     latest: number;
     affected: string | number;
     message: string;
-    data: Alert[];
+    data: NonEmptyArray<Alert>;
     hash?: string;
 }
 
@@ -196,21 +200,21 @@ export interface ReportDefinition extends ModuleDefinition {
 export interface LoadedConnector {
     class: ConnectorConstructor;
     name: string;
-    params?: ModuleParams;
+    params?: ModuleParams | undefined;
 }
 
 export interface LoadedMonitor {
     class: MonitorConstructor;
     name: string;
     channel: string;
-    params?: ModuleParams;
+    params?: ModuleParams | undefined;
 }
 
 export interface LoadedReport {
     file: string;
     class: ReportConstructor;
     channels: string[];
-    params?: ModuleParams;
+    params?: ModuleParams | undefined;
 }
 
 export interface LoggingConfig {
@@ -233,8 +237,8 @@ export interface RpkiConfig {
 }
 
 export interface RestConfig {
-    host?: string | null;
-    port?: number;
+    host?: string | null | undefined;
+    port?: number | undefined;
 }
 
 // The content of config.yml

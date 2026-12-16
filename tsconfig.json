@@ -10,7 +10,18 @@
         "module": "preserve",
         "resolveJsonModule": true,
         "skipLibCheck": true,
-        "strict": true
+
+        "strict": true,
+        "exactOptionalPropertyTypes": true,
+        "noUncheckedIndexedAccess": true,
+        "noPropertyAccessFromIndexSignature": true,
+        "noImplicitOverride": true,
+        "noImplicitReturns": true,
+        "noFallthroughCasesInSwitch": true,
+        "noUnusedLocals": true,
+        "allowUnreachableCode": false,
+        "allowUnusedLabels": false,
+        "verbatimModuleSyntax": true
     },
     "include": ["index.ts", "src", "types"]
 }

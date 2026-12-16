@@ -43,7 +43,7 @@ export interface ReportFileParams extends ReportParams {
 export default class ReportFile extends Report {
 
     declare params: ReportFileParams;
-    declare persistAlerts?: boolean;
+    declare persistAlerts?: boolean | undefined;
     declare alertsDirectory: string;
     declare latestTimestamps: string[];
     declare timestampsBacklogSize: number;
@@ -86,7 +86,7 @@ export default class ReportFile extends Report {
         }
     };
 
-    report = (message: string, content: AlertGroup) => {
+    override report = (message: string, content: AlertGroup) => {
         this.logger.log({
             level: "verbose",
             message: content.message

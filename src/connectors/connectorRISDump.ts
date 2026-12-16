@@ -83,7 +83,7 @@ export default class ConnectorRISDump extends Connector {
         }
     };
 
-    static transform = (message: BgpMessage) => {
+    static override transform = (message: BgpMessage) => {
         return [message];
     };
 
@@ -91,7 +91,7 @@ export default class ConnectorRISDump extends Connector {
         return !this.lastRun || moment().diff(this.lastRun, "hours") > 2;
     };
 
-    connect = () =>
+    override connect = () =>
         new Promise((resolve, reject) => {
             resolve(true);
         });
@@ -123,7 +123,7 @@ export default class ConnectorRISDump extends Connector {
                         this._message({
                             type: "announcement",
                             prefix: entry.target_prefix,
-                            peer: entry.source_id.split("-")[1],
+                            peer: entry.source_id.split("-")[1]!, // The format is <rrc>-<peer>
                             path,
                             originAS: path.getLast()!, // Assuming that RIPEstat never returns empty paths
                             nextHop: null,
@@ -174,9 +174,11 @@ export default class ConnectorRISDump extends Connector {
                 return batchPromises(1, dumps, this._loadResource);
             }
         }
+
+        return undefined;
     };
 
-    subscribe = (input: Input) => {
+    override subscribe = (input: Input) => {
         this._subscribe(input);
 
         input.onChange(() => {

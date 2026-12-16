@@ -55,6 +55,36 @@ interface CliCommand {
 
 type CommandName = "run" | "generate";
 
+// The values of the options of all the commands, by short name
+interface CliParams {
+    h?: boolean;
+    v?: boolean;
+
+    // run
+    c?: string;
+    t?: boolean;
+    M?: boolean;
+    d?: string;
+    E?: string;
+
+    // generate
+    o: string; // Always set for this command, since it is required
+    a?: string;
+    e?: string;
+    p?: string;
+    l?: string;
+    i?: boolean;
+    s?: string;
+    m?: boolean;
+    g?: string;
+    A?: boolean;
+    D?: boolean;
+    H?: boolean;
+    u?: boolean;
+    n?: boolean;
+    pf?: string;
+}
+
 const commonOptions: CliOption[] = [
     {short: "h", long: "help", type: "boolean", description: "Show help"},
     {short: "v", long: "version", type: "boolean", description: "Show version number"}
@@ -115,7 +145,7 @@ const getHelp = (command: CommandName) => {
         "  bgpalerter generate  Generate prefixes to monitor",
         "",
         "Options:",
-        ...visible.map((option, n) => `  ${flags[n].padEnd(width)}${option.description}`),
+        ...visible.map((option, n) => `  ${flags[n]!.padEnd(width)}${option.description}`),
         "",
         "Examples:",
         "  bgpalerter generate -a 2914 -o prefixes.yml  Generate prefixes for AS2914",
@@ -146,7 +176,7 @@ const parseCli = (argv: string[]) => {
         allowPositionals: true
     });
 
-    const params: Record<string, any> = {};
+    const params = {} as CliParams & Record<string, unknown>;
     for (const {short, long, type} of spec.options) {
         const key = short || long!;
         const value = (long && values[long] !== undefined) ? values[long] : values[short!];
@@ -205,7 +235,7 @@ switch (command) {
         if (params.s && params.m) {
             throw new Error("You can specify -s or -m, not both");
         } else if (params.s) {
-            monitoredASes = (params.s) ? params.s.toString().split(",") : null;
+            monitoredASes = (params.s) ? params.s.toString().split(",") : null!; // Never null, see the condition above
         } else if (params.m) {
             monitoredASes = true;
         }

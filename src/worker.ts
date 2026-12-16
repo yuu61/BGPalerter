@@ -39,11 +39,11 @@ import type PubSub from "./utils/pubSub";
 import type {ConfigConnectorConstructor, Env, InputConnectorConstructor, LoadedConfig, Logger} from "./types";
 
 export interface WorkerParams {
-    configFile?: string;
-    volume?: string;
+    configFile?: string | undefined;
+    volume?: string | undefined;
     configConnector?: ConfigConnectorConstructor;
     inputConnector?: InputConnectorConstructor;
-    groupFile?: string;
+    groupFile?: string | undefined;
 }
 
 export default class Worker {

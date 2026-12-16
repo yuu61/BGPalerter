@@ -129,10 +129,10 @@ export default class Input {
 
         try {
             let prefixes = this.prefixes;
-            lessSpecifics.push(prefixes[prefixes.length - 1]);
+            lessSpecifics.push(prefixes[prefixes.length - 1]!);
 
             for (let n = prefixes.length - 2; n >= 0; n--) {
-                const p1 = prefixes[n];
+                const p1 = prefixes[n]!;
                 if (!this._isAlreadyContained(p1.prefix, lessSpecifics)) {
                     lessSpecifics.push(p1);
                 }

@@ -10,7 +10,7 @@ type UserGroups = Record<string, Record<string, unknown>>;
 
 export default class ConfigYml extends Config {
     declare configFile: string;
-    declare groupsFile?: string;
+    declare groupsFile?: string | undefined;
     declare _groupsFileWatcher?: (() => void) | null;
     declare _watchPrefixFileTimer?: NodeJS.Timeout;
 
@@ -26,7 +26,7 @@ export default class ConfigYml extends Config {
         console.log("Loaded config:", this.configFile);
     };
 
-    save = (config: UserConfig): void => {
+    override save = (config: UserConfig): void => {
         try {
             fs.writeFileSync(this.configFile, yaml.dump(config));
             yaml.load(fs.readFileSync(this.configFile, "utf8")); // Test readability and format
@@ -35,7 +35,7 @@ export default class ConfigYml extends Config {
         }
     };
 
-    retrieve = (): UserConfig => {
+    override retrieve = (): UserConfig => {
         const ymlBasicConfig = yaml.dump(this.default);
 
         if (fs.existsSync(this.configFile)) {

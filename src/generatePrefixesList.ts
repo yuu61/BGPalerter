@@ -303,7 +303,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             .validate(prefix, asn, false)
             .then(isValid => {
                 if (enriched) {
-                    generateList[prefix].valid = isValid;
+                    generateList[prefix]!.valid = isValid;
                 }
 
                 if (isValid === true) {
@@ -312,7 +312,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                     delete generateList[prefix];
                     logger(`RPKI invalid: ${prefix} ${asn}`);
                 } else {
-                    generateList[prefix].description += " (No ROA available)";
+                    generateList[prefix]!.description += " (No ROA available)";
                     someNotValidatedPrefixes = true;
                 }
             })
@@ -364,12 +364,12 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
         })
         .then(() => {
             return rpki.getAvailableConnectors()
-                .then((connectors) => rpki.setConnector(connectors[0]))
+                .then((connectors) => rpki.setConnector(connectors[0]!))
                 .catch(() => rpki.preCache());
         })
         .then(() => { // Check
             return Promise
-                .all(Object.keys(generateList).map(prefix => validatePrefix((generateList[prefix].asn as number[])[0], prefix)))
+                .all(Object.keys(generateList).map(prefix => validatePrefix((generateList[prefix]!.asn as number[])[0]!, prefix)))
                 .catch((e) => {
                     logger(`ROA check failed due to error ${e}`);
                 });
@@ -385,8 +385,8 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                         .filter(i => !!i && i.asn.toString() === monitoredAs.toString()) as Neighbors[];
                     generateList.options.monitorASns[monitoredAs] = {
                         group: group,
-                        upstreams: upstreams && neighbors.length ? neighbors[0].upstreams : null,
-                        downstreams: downstreams && neighbors.length ? neighbors[0].downstreams : null
+                        upstreams: upstreams && neighbors.length ? neighbors[0]!.upstreams : null,
+                        downstreams: downstreams && neighbors.length ? neighbors[0]!.downstreams : null
                     };
                 }
             };
@@ -405,6 +405,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                     });
             }
             // Otherwise nothing
+            return undefined;
         })
         .then(() => {
 

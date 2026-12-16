@@ -35,7 +35,7 @@ import type {MonitorParams} from "./monitor";
 import type {Metadata, Vrp} from "rpki-validator";
 import type Input from "../inputs/input";
 import type {RpkiResult} from "../utils/rpkiUtils";
-import type {Alert, Announcement, Env, MatchedRule, Message} from "../types";
+import type {Alert, Announcement, Env, MatchedRule, Message, NonEmptyArray} from "../types";
 
 export interface MonitorRPKIParams extends MonitorParams {
     checkUncovered?: boolean;
@@ -89,15 +89,15 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
         this.queue = [];
     };
 
-    updateMonitoredResources = () => {
+    override updateMonitoredResources = () => {
         this.monitored = this.input.getMonitoredASns();
     };
 
-    filter = (message: Message): message is Announcement => {
+    override filter = (message: Message): message is Announcement => {
         return message.type === "announcement";
     };
 
-    squashAlerts = (alerts: Alert<Announcement, RpkiExtra>[]) => {
+    override squashAlerts = (alerts: NonEmptyArray<Alert<Announcement, RpkiExtra>>) => {
         const peers = this.getPeers(alerts);
 
         if (peers >= this.thresholdMinPeers) {
@@ -115,6 +115,8 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
                 return `The route ${message.prefix} announced by ${message.originAS} is not RPKI valid${coveringString}`;
             }
         }
+
+        return undefined;
     };
 
     _validate = (result: RpkiResult, message: Announcement, matchedRule: MatchedRule) => {
@@ -173,7 +175,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
                     // Delete old cache items
                     for (let roa of Object.keys(this.seenRpkiValidAnnouncements)) {
-                        if (this.seenRpkiValidAnnouncements[roa].date + this.cacheValidPrefixesMs < now) {
+                        if (this.seenRpkiValidAnnouncements[roa]!.date + this.cacheValidPrefixesMs < now) {
                             delete this.seenRpkiValidAnnouncements[roa];
                         }
                     }
@@ -195,7 +197,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
         this.rpki.addToValidationQueue(message, matchedRule, this._validate);
     };
 
-    monitor = (message: Announcement) => {
+    override monitor = (message: Announcement) => {
         try {
             const messageOrigin = message.originAS;
             const prefix = message.prefix;

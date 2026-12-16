@@ -114,7 +114,7 @@ export default class ReportKafka extends Report {
         };
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
         return this._connectToKafka()
             .then(() => {
                 const topic = this._getTopic(channel);

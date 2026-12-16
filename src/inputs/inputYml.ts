@@ -61,7 +61,7 @@ export default class InputYml extends Input {
         }
     };
 
-    loadPrefixes = (): Promise<unknown> => {
+    override loadPrefixes = (): Promise<unknown> => {
         this.defaultPrefixFile = this.config.volume + this.config.monitoredPrefixesFiles[0];
         if (!fs.existsSync(this.defaultPrefixFile)) {
             return this.generate()
@@ -173,7 +173,7 @@ export default class InputYml extends Input {
                                     throw new Error("Duplicate entry for " + i);
                                 }
                                 uniquePrefixes[i] = true;
-                                (monitoredPrefixesFile[i] as unknown as MonitoredPrefix).asn = new AS(monitoredPrefixesFile[i].asn);
+                                (monitoredPrefixesFile[i] as unknown as MonitoredPrefix).asn = new AS(monitoredPrefixesFile[i]!.asn);
 
                                 return Object.assign({
                                     prefix: i,
@@ -212,8 +212,8 @@ export default class InputYml extends Input {
                 if (!new AS(item).isValid()) {
                     optionsError.push("Not a valid AS number in monitorASns");
                 }
-                const upstreams = options.monitorASns[item].upstreams;
-                const downstreams = options.monitorASns[item].downstreams;
+                const upstreams = options.monitorASns[item]!.upstreams;
+                const downstreams = options.monitorASns[item]!.downstreams;
                 if (upstreams && upstreams.length && !new AS(upstreams).isValid()) {
                     optionsError.push(`One of the upstream ASes provided for AS${item} is not valid`);
                 }
@@ -227,7 +227,7 @@ export default class InputYml extends Input {
             .keys(fileContent)
             .filter(i => i !== "options")
             .map(prefix => {
-                const item = fileContent[prefix];
+                const item = fileContent[prefix]!;
                 let asns: (number | string)[];
 
                 if (!prefix || !ipUtils.isValidPrefix(prefix)) {
@@ -278,6 +278,7 @@ export default class InputYml extends Input {
 
                 if (item.path) {
                     (((item.path as PathRule[]).length) ? item.path as PathRule[] : [item.path as PathRule])
+                        // @ts-expect-error not all the paths return a value, and the errors returned here (and by _validateRegex) are ignored: the rules are never rejected
                         .map(rule => {
                             if (!rule.matchDescription) {
                                 return "No matchDescription set";
@@ -316,22 +317,22 @@ export default class InputYml extends Input {
                 return "Not valid Path regex" + regex;
             }
         }
-
+        return undefined;
     };
 
-    getMonitoredMoreSpecifics = () => {
+    override getMonitoredMoreSpecifics = () => {
         return this.prefixes.filter(p => !p.ignoreMorespecifics);
     };
 
-    getMonitoredPrefixes = () => {
+    override getMonitoredPrefixes = () => {
         return this.prefixes;
     };
 
-    getMonitoredASns = () => {
+    override getMonitoredASns = () => {
         return this.asns;
     };
 
-    save = (content: PrefixList): Promise<void> =>
+    override save = (content: PrefixList): Promise<void> =>
         new Promise((resolve, reject) => {
             if (content && typeof (content) === "object" && Object.keys(content).length > 0) {
                 try {
@@ -345,7 +346,7 @@ export default class InputYml extends Input {
             }
         });
 
-    retrieve = (): Promise<PrefixList> =>
+    override retrieve = (): Promise<PrefixList> =>
         new Promise((resolve, reject) => {
             const prefixes: Record<string, unknown> = {};
             const monitorASns: PrefixListOptions["monitorASns"] = {};

@@ -146,7 +146,7 @@ export default class ConnectorRIS extends Connector {
         });
     };
 
-    static transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
+    static override transform = (message: RisMessage | RisUpdate): BgpMessage[] | undefined => {
         if (message.type === "ris_message") {
             try {
                 message = message.data;
@@ -212,6 +212,8 @@ export default class ConnectorRIS extends Connector {
         } else if (message.type === "ris_error") {
             throw new Error("Error from RIS: " + message.data.message);
         }
+
+        return undefined;
     };
 
     _shouldCanaryMonitoringStart = () => {
@@ -261,7 +263,7 @@ export default class ConnectorRIS extends Connector {
         this.ws!.on("open", data => this._openConnect(resolve, data));
     };
 
-    connect = () =>
+    override connect = () =>
         new Promise<boolean>((resolve, reject) => {
             try {
                 if (this.ws) {
@@ -287,7 +289,7 @@ export default class ConnectorRIS extends Connector {
             }
         });
 
-    disconnect = () => {
+    override disconnect = () => {
         if (this.ws) {
             this._disconnect(`${this.name} disconnected`);
         }
@@ -449,6 +451,8 @@ export default class ConnectorRIS extends Connector {
                     });
                 });
         }
+
+        return undefined;
     };
 
     _checkCanary = () => {
@@ -506,7 +510,7 @@ export default class ConnectorRIS extends Connector {
         });
     };
 
-    subscribe = (input: Input): Promise<boolean> => {
+    override subscribe = (input: Input): Promise<boolean> => {
         this.subscription = input;
 
         return (this.params.carefulSubscription

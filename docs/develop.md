@@ -24,6 +24,10 @@ The source code is written in TypeScript, the tests are in JavaScript. Babel rem
 * Use `declare` for class fields without an initial value (e.g., `declare count: number;`). Without it, the field of a subclass overwrites with `undefined` the value set by the constructor of the superclass.
 * `tsc` doesn't check if the fields with `declare` are initialized. If the constructor doesn't set a field, declare it as optional (e.g., `declare timer?: NodeJS.Timeout;`).
 * Use `import type` when you import only types.
+* Use `override` for the fields and methods that replace the ones of the superclass.
+* An element of an array or of a dictionary can be `undefined` (`noUncheckedIndexedAccess`). Use `!` only if the code nearby guarantees that the element exists.
+* An optional property cannot be explicitly set to `undefined` (`exactOptionalPropertyTypes`). If it can be, add `| undefined` to its type, but first check that the `undefined` doesn't overwrite a default value (e.g., with `Object.assign`).
+* Two checks are not enabled on purpose: `noUnusedParameters`, since many parameters document the signature to implement, and `erasableSyntaxOnly`, since it doesn't allow `export =`.
 * The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
 
 ## Composition notes

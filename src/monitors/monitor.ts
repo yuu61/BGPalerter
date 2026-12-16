@@ -38,7 +38,7 @@ import type RpkiUtils from "../utils/rpkiUtils";
 import type Storage from "../utils/storage";
 import type Input from "../inputs/input";
 import type {AS} from "../model";
-import type {Alert, AlertGroup, BgpMessage, Env, LoadedConfig, Logger, MatchedRule, Message, MonitoredAS, MonitoredPrefix} from "../types";
+import type {Alert, AlertGroup, BgpMessage, Env, LoadedConfig, Logger, MatchedRule, Message, MonitoredAS, MonitoredPrefix, NonEmptyArray} from "../types";
 
 export interface MonitorParams {
     thresholdMinPeers?: number;
@@ -137,13 +137,13 @@ export default class Monitor<M = any, E = any> {
         throw new Error("The method filter must be implemented in " + this.name);
     };
 
-    squashAlerts = (alerts: Alert<M, E>[]): SquashedAlerts => {
+    squashAlerts = (alerts: NonEmptyArray<Alert<M, E>>): SquashedAlerts => {
         throw new Error("The method squashAlerts must be implemented in " + this.name);
     };
 
     _squash = (id: string): AlertGroup | undefined => {
 
-        const alerts = this.alerts[id] || [];
+        const alerts = (this.alerts[id] || []) as NonEmptyArray<Alert<M, E>>; // Not empty after the following check
         if (alerts && alerts.length) {
             const message = this.squashAlerts(alerts);
 
@@ -169,6 +169,8 @@ export default class Monitor<M = any, E = any> {
                 };
             }
         }
+
+        return undefined;
     };
 
     publishAlert = (id: string | number, affected: string | number, matchedRule: MatchedRule, matchedMessage: M, extra: E): boolean => {
@@ -190,7 +192,7 @@ export default class Monitor<M = any, E = any> {
             // Check if for each alert group the maxDataSamples parameter is respected
             if (this.alerts[id].length > this.maxDataSamples) {
                 if (!this.truncated[id]) {
-                    this.truncated[id] = this.alerts[id][0].timestamp; // Mark as truncated
+                    this.truncated[id] = this.alerts[id][0]!.timestamp; // Mark as truncated
                 }
                 this.alerts[id] = this.alerts[id].slice(-this.maxDataSamples); // Truncate
             }
@@ -212,7 +214,7 @@ export default class Monitor<M = any, E = any> {
 
         if (!this.config.alertOnlyOnce) {
             for (let id in this.alerts) {
-                if (now > (this.sent[id] + this.internalConfig.notificationInterval)) {
+                if (now > (this.sent[id]! + this.internalConfig.notificationInterval)) { // False if undefined
                     delete this.sent[id];
                 }
             }

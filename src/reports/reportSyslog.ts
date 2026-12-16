@@ -67,6 +67,7 @@ export default class ReportSyslog extends Report {
     }
 
     _getMessage = (channel: string, content: AlertGroup) => {
+        // @ts-expect-error without a default template, an alert of a channel not configured stops the process with a TypeError (the promise returned by report() is not handled)
         return this.parseTemplate(this.params.templates[channel] || this.params.templates["default"], this.getContext(channel, content));
     };
 
@@ -107,7 +108,7 @@ export default class ReportSyslog extends Report {
         return this.connecting;
     };
 
-    report = (channel: string, content: AlertGroup) => {
+    override report = (channel: string, content: AlertGroup) => {
         return this._connectToSyslog()
             .then(() => {
                 const message = this._getMessage(channel, content);

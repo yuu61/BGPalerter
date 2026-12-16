@@ -60,7 +60,7 @@ export default class RestApi {
             this.urls[url] = callback;
             return this._startServer()
                 .then(() => {
-                    this.server!.get(url, this.urls[url]);
+                    this.server!.get(url, this.urls[url]!);
                 });
         }
     };

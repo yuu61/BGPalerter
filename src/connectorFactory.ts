@@ -47,7 +47,7 @@ export default class ConnectorFactory {
     };
 
     getConnectors = () => {
-        return Object.keys(this.connectors).map(name => this.connectors[name]);
+        return Object.keys(this.connectors).map(name => this.connectors[name]!);
     };
 
     loadConnectors = () => {

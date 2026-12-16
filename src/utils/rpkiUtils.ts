@@ -6,7 +6,7 @@ import moment from "moment";
 import fingerprint from "object-fingerprint";
 import type {Metadata, ValidationResult, ValidatorOptions, Vrp} from "rpki-validator";
 import type {AS} from "../model";
-import type {Announcement, Env, LoadedConfig, Logger, MatchedRule, RpkiConfig} from "../types";
+import type {Announcement, Env, LoadedConfig, Logger, MatchedRule, NonEmptyArray, RpkiConfig} from "../types";
 
 export interface RpkiResult extends ValidationResult {
     prefix: string;
@@ -49,7 +49,7 @@ export default class RpkiUtils {
         this.logger = env.logger;
         this.userAgent = `${this.clientId}/${env.version}`;
         const defaultMarkDataAsStaleAfterMinutes = 120;
-        const providers = [...RpkiValidator.providers, "api"];
+        const providers: NonEmptyArray<string> = [...RpkiValidator.providers, "api"];
 
         if (this.params?.preCacheROAs === false) {
             throw new Error("The preCacheROAs parameter is not supported anymore");
@@ -115,7 +115,7 @@ export default class RpkiUtils {
         if (!this.rpki) {
             const rpkiValidatorOptions: ValidatorOptions = {
                 defaultRpkiApi: null,
-                connector: this.params.vrpProvider,
+                connector: this.params.vrpProvider!, // Set by the constructor
                 clientId: this.clientId,
                 advancedStatsRefreshRateMinutes: this.params.advancedStatsRefreshRateMinutes ?? 120,
                 axios: axiosEnrich(axios, this.userAgent)
@@ -248,7 +248,7 @@ export default class RpkiUtils {
         this.validateBatch(Object
             .values(batch)
             .map((elements) => {
-                const {message} = elements[0];
+                const {message} = elements[0]!;
                 return {
                     prefix: message.prefix,
                     origin: message.originAS
@@ -257,7 +257,7 @@ export default class RpkiUtils {
             .then((results = []) => {
                 for (let result of results) {
                     const key = result.origin.getId() + "-" + result.prefix;
-                    for (let {message, matchedRule, callback} of batch[key]) {
+                    for (let {message, matchedRule, callback} of batch[key]!) {
                         callback(result, message, matchedRule);
                     }
                 }
@@ -288,7 +288,7 @@ export default class RpkiUtils {
                 return Promise.all(batch
                     .map(({prefix, origin}) => {
 
-                        return this.rpki.validate(prefix, [origin.getValue()].flat()?.[0], true) // Validate first origin
+                        return this.rpki.validate(prefix, [origin.getValue()].flat()?.[0]!, true) // Validate first origin
                             .then(result => {
 
                                 if (origin.isASset()) { // AS SET are always invalid
