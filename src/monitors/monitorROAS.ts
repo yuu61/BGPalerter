@@ -144,12 +144,12 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
     _calculateSizes = (vrps: Vrp[]) => {
         const times: Record<string, number> = {};
 
-        for (let ta in this.seenTAs) {
+        for (const ta in this.seenTAs) {
             times[ta] = 0;
         }
 
-        for (let vrp of vrps as {ta: string}[]) {
-            // Without ta, the VRPs are counted as "undefined", which never triggers an alert
+        // Without ta, the VRPs are counted as "undefined", which never triggers an alert
+        for (const vrp of vrps as {ta: string}[]) {
             times[vrp.ta] = times[vrp.ta] || 0;
             times[vrp.ta]!++;
             this.seenTAs[vrp.ta] = true;
@@ -168,7 +168,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
             message: "Performing TA deletion check"
         });
 
-        for (let ta in sizes) {
+        for (const ta in sizes) {
             if (this.timesDeletedTAs[ta]) {
                 const oldSize = this.timesDeletedTAs[ta];
                 const newSize = sizes[ta]!;
@@ -179,8 +179,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
                     const diff = max - min;
                     const percentage = (100 / max) * diff;
 
+                    // False if undefined
                     if (percentage > this.toleranceDeletedRoasTA[ta]!) {
-                        // False if undefined
                         const message = `Possible TA malfunction or incomplete VRP file: ${percentage.toFixed(2)}% of the ROAs disappeared from ${ta}`;
 
                         this.publishAlert(`disappeared-${ta}`, ta, {group: "default"}, message, {
@@ -213,13 +213,13 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
             message: "Performing TA expiration check"
         });
 
-        for (let ta in sizes) {
+        for (const ta in sizes) {
             const min = expiringSizes[ta]!;
             const max = sizes[ta]!;
             const percentage = (100 / max) * min;
 
+            // False if undefined
             if (percentage > this.toleranceExpiredRoasTA[ta]!) {
-                // False if undefined
                 const currentTaVrps = vrps.filter(i => i.ta === ta);
                 this._getExpiringItems(currentTaVrps)
                     .then(extra => {
@@ -286,8 +286,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
             const items = vrps.slice(0, 40).filter(vrp => vrp && vrp?.expires);
 
             return batchPromises(1, items, vrp => {
-                return this.rpki.getExpiringElements(vrp, vrp?.expires!).then(expiring => {
-                    for (let item of expiring) {
+                return this.rpki.getExpiringElements(vrp, vrp.expires!).then(expiring => {
+                    for (const item of expiring) {
                         uniqItems[item.hash_id] = item;
                     }
                 });
@@ -372,7 +372,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
             const impactedASes = [...new Set(vrps.map(i => i.asn))];
             const matchedRules = impactedASes.map(asn => this.getMonitoredAsMatch(new AS(asn)));
 
-            for (let matchedRule of matchedRules.filter(i => !!i)) {
+            for (const matchedRule of matchedRules.filter(i => !!i)) {
                 // An alert for each AS involved (they may have different user group)
                 const unsentVrps = vrps.filter(i => !sent.includes(this._roaToString(i)));
                 const alertsStrings = [...new Set(unsentVrps.map(this._roaToString))].sort();
@@ -428,9 +428,8 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
         const newVrps = this.rpki.getVRPs(); // Get all the vrps as retrieved from the rpki validator
 
         if (this.enableDiffAlerts) {
+            // No diff if there were no vrps before
             if (this._oldVrps) {
-                // No diff if there were no vrps before
-
                 this.logger.log({
                     level: "info",
                     message: "Performing diff on VRPs"
@@ -443,7 +442,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
                     // @ts-expect-error in case of error it returns undefined, and then _diffVrpsAs fails too
                     alerts = this._diffVrpsPrefixes(this._oldVrps, newVrps, prefixesIn);
                 }
-                for (let asn of asns) {
+                for (const asn of asns) {
                     this._diffVrpsAs(this._oldVrps, newVrps, asn, alerts);
                 }
             }
@@ -461,11 +460,11 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
 
             if (roaDiff && roaDiff.length) {
                 // Differences found
-                for (let prefix of [...new Set(roaDiff.map(i => i.prefix))]) {
+                for (const prefix of [...new Set(roaDiff.map(i => i.prefix))]) {
                     const roas = roaDiff.filter(i => ipUtils.isEqualPrefix(i.prefix, prefix)); // Get only the ROAs for this prefix
                     const matchedRules = this.getMoreSpecificMatches(prefix, false); // Get the matching rule
 
-                    for (let matchedRule of matchedRules) {
+                    for (const matchedRule of matchedRules) {
                         const alertsStrings = [...new Set(roas.map(this._roaToString))].sort();
                         const message =
                             alertsStrings.length <= 10
@@ -512,7 +511,7 @@ export default class MonitorROAS extends Monitor<string, RoasExtra> {
                 const impactedASes = [...new Set(roaDiff.map(i => i.asn))];
                 const matchedRules = impactedASes.map(asn => this.getMonitoredAsMatch(new AS(asn)));
 
-                for (let matchedRule of matchedRules.filter(i => !!i)) {
+                for (const matchedRule of matchedRules.filter(i => !!i)) {
                     // An alert for each AS involved (they may have different user group)
                     const alertsStrings = [...new Set(roaDiff.map(this._roaToString))]
                         .filter(i => !sent.includes(i))

@@ -7,8 +7,8 @@ export type HttpClient = (params: Options) => Promise<Response<any>>;
 const attempts: Record<string, number> = {};
 const numAttempts = 2;
 
-const retry = function (sendRequest: HttpClient, error: unknown, params: Options, key: string): Promise<Response<any>> {
-    return new Promise((resolve, reject) => {
+const retry = (sendRequest: HttpClient, error: unknown, params: Options, key: string): Promise<Response<any>> =>
+    new Promise((resolve, reject) => {
         setTimeout(() => {
             attempts[key] = attempts[key] || 0;
             attempts[key]++;
@@ -20,7 +20,6 @@ const retry = function (sendRequest: HttpClient, error: unknown, params: Options
             }
         }, 2000);
     });
-};
 
 export default function (axios: typeof axiosInstance, userAgent?: string): HttpClient {
     const sendRequest: HttpClient = params =>

@@ -257,7 +257,7 @@ const parseCli = (argv: string[]) => {
 const {command, params} = parseCli(process.argv.slice(2));
 
 switch (command) {
-    case "generate":
+    case "generate": {
         const generatePrefixes: typeof import("./src/generatePrefixesList") = require("./src/generatePrefixesList");
         const debug = !!params.D;
         const historical = !!params.H;
@@ -324,8 +324,10 @@ switch (command) {
             });
 
         break;
+    }
 
-    default: // Run monitor
+    default: {
+        // Run monitor
         if (!params.M && os.totalmem() < 4294967296) {
             throw new Error("You need 4GB of RAM to run BGPalerter");
         }
@@ -340,4 +342,5 @@ switch (command) {
             volume: params.d,
             groupFile: params.E
         });
+    }
 }

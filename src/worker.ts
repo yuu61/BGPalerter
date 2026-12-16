@@ -112,7 +112,7 @@ export default class Worker {
         }
 
         if (this.config.processMonitors) {
-            for (let uptimeEntry of this.config.processMonitors) {
+            for (const uptimeEntry of this.config.processMonitors) {
                 const UptimeModule = require("./processMonitors/" + uptimeEntry.file).default;
                 new UptimeModule(connectorFactory, uptimeEntry.params);
             }

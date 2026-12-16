@@ -128,13 +128,13 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             const rpkiMetadata = this.rpki.getMetadata();
 
             const cacheKey =
-                "a" + [prefix, origin].join("-").replace(/\./g, "_").replace(/\:/g, "_").replace(/\//g, "_");
+                "a" + [prefix, origin].join("-").replace(/\./g, "_").replace(/:/g, "_").replace(/\//g, "_");
 
             const key = `${cacheKey}-${result.valid}`;
 
             if (result.valid === null) {
                 const cache = this.seenRpkiValidAnnouncements[cacheKey];
-                if (cache && cache.rpkiValid && cache.date + this.cacheValidPrefixesMs >= new Date().getTime()) {
+                if (cache && cache.rpkiValid && cache.date + this.cacheValidPrefixesMs >= Date.now()) {
                     // valid cache
                     this.publishAlert(key, prefix, matchedRule, message, {
                         rpkiMetadata,
@@ -161,7 +161,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             } else if (result.valid) {
                 // Refresh dictionary
                 this.seenRpkiValidAnnouncements[cacheKey] = {
-                    date: new Date().getTime(),
+                    date: Date.now(),
                     rpkiValid: true
                 };
 
@@ -171,10 +171,10 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
 
                 // Store dictionary
                 this.seenRpkiValidAnnouncementsTimer = setTimeout(() => {
-                    const now = new Date().getTime();
+                    const now = Date.now();
 
                     // Delete old cache items
-                    for (let roa of Object.keys(this.seenRpkiValidAnnouncements)) {
+                    for (const roa of Object.keys(this.seenRpkiValidAnnouncements)) {
                         if (this.seenRpkiValidAnnouncements[roa]!.date + this.cacheValidPrefixesMs < now) {
                             delete this.seenRpkiValidAnnouncements[roa];
                         }
@@ -204,7 +204,7 @@ export default class MonitorRPKI extends Monitor<Announcement, RpkiExtra> {
             const matchedPrefixRules = this.getMoreSpecificMatches(prefix, false, true);
 
             if (matchedPrefixRules.length) {
-                for (let matchedPrefixRule of matchedPrefixRules) {
+                for (const matchedPrefixRule of matchedPrefixRules) {
                     if (matchedPrefixRule.matched) {
                         // There is a prefix match
                         if (!matchedPrefixRule.matched.ignore && matchedPrefixRule.included) {

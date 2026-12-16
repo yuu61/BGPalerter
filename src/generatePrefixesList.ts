@@ -105,12 +105,12 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
             timeout: apiTimeout
         })
             .then(data => {
-                let neighbors: {asn: number; type: string}[] = [];
+                const neighbors: {asn: number; type: string}[] = [];
 
                 if (data.data && data.data.data && data.data.data.neighbours) {
                     const items = data.data.data.neighbours;
 
-                    for (let item of items) {
+                    for (const item of items) {
                         if (item.type === "left" || item.type === "right") {
                             neighbors.push({asn: item.asn, type: item.type});
                         }
@@ -286,7 +286,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                             ? 3600 * 1000 * 24 * 7
                             : // 7 days
                               3600 * 1000 * 28; // 28 hours (1 day and 4 hours margin)
-                        return latest!.getTime() + validityPeriodDays > new Date().getTime();
+                        return latest!.getTime() + validityPeriodDays > Date.now();
                     });
                 }
                 return [];
@@ -326,7 +326,7 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
                     someNotValidatedPrefixes = true;
                 }
             })
-            .catch(error => {
+            .catch(() => {
                 logger(`RPKI validation query failed: cannot retrieve information for ${prefix}`);
             });
     };
@@ -389,10 +389,10 @@ export = function generatePrefixes(inputParameters: GeneratePrefixesParameters):
         .then(() => {
             // Add the options for monitorASns
 
-            const generateMonitoredAsObject = function (list: string[], asnNeighbors: (Neighbors | void)[]) {
+            const generateMonitoredAsObject = (list: string[], asnNeighbors: (Neighbors | void)[]) => {
                 generateList.options = generateList.options || {};
                 generateList.options.monitorASns = generateList.options.monitorASns || {};
-                for (let monitoredAs of list) {
+                for (const monitoredAs of list) {
                     logger(`Generating generic monitoring rule for AS${monitoredAs}`);
                     const neighbors = asnNeighbors.filter(
                         i => !!i && i.asn.toString() === monitoredAs.toString()

@@ -66,10 +66,10 @@ export default class ReportEmail extends Report {
         } else {
             this.transporter = nodemailer.createTransport(this.params.smtp);
 
-            for (let channel of channels) {
+            for (const channel of channels) {
                 try {
                     this.templates[channel] = this.emailTemplates.getTemplate(channel);
-                } catch (error) {
+                } catch {
                     this.logger.log({
                         level: "error",
                         message: channel + " template cannot be loaded"
@@ -113,7 +113,7 @@ export default class ReportEmail extends Report {
 
         try {
             return [...new Set(users)].map(user => this.getUserGroup(user as string | string[])).filter(item => !!item);
-        } catch (error) {
+        } catch {
             this.logger.log({
                 level: "error",
                 message: "Not all groups have an associated email address"
@@ -143,7 +143,7 @@ export default class ReportEmail extends Report {
         if (this.enabled) {
             const emailGroups = this.getEmails(content);
 
-            for (let emails of emailGroups) {
+            for (const emails of emailGroups) {
                 const text = this.getEmailText(channel, content);
 
                 if (text) {

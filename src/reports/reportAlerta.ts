@@ -120,7 +120,7 @@ export default class ReportAlerta extends Report {
 
             groups = groups.length ? [...new Set(groups)] : ["default"];
 
-            for (let group of groups) {
+            for (const group of groups) {
                 const url = this.getUserGroup(group);
                 if (url) {
                     this._createAlertaAlert(url, channel, content);

@@ -92,7 +92,7 @@ export default class Input {
             throw new Error(`${(error as Error).message}: ${prefix}`);
         }
 
-        for (let p2 of lessSpecifics) {
+        for (const p2 of lessSpecifics) {
             try {
                 const p2af = ipUtils.getAddressFamily(p2.prefix);
                 if (p1af === p2af && ipUtils.isSubnetBinary(ipUtils.applyNetmask(p2.prefix, p2af), p1b)) {
@@ -111,18 +111,18 @@ export default class Input {
     };
 
     _change = () => {
-        for (let item of this.asns) {
+        for (const item of this.asns) {
             item.group = [item.group].flat();
         }
 
         this.index = new LongestPrefixMatch();
 
-        for (let item of this.prefixes) {
+        for (const item of this.prefixes) {
             item.group = [item.group].flat();
             this.index.addPrefix(item.prefix, {...item});
         }
 
-        for (let call of this.callbacks) {
+        for (const call of this.callbacks) {
             call();
         }
     };
@@ -135,7 +135,7 @@ export default class Input {
         const lessSpecifics: MonitoredPrefix[] = [];
 
         try {
-            let prefixes = this.prefixes;
+            const prefixes = this.prefixes;
             lessSpecifics.push(prefixes[prefixes.length - 1]!);
 
             for (let n = prefixes.length - 2; n >= 0; n--) {
@@ -210,8 +210,8 @@ export default class Input {
                         name: "asns",
                         message: "Which Autonomous System(s) you want to monitor? (comma-separated, e.g., 2914,3333)",
                         default: "",
-                        validate: function (value) {
-                            const asns = value.split(",").filter(i => i !== "" && !isNaN(i as unknown as number));
+                        validate: value => {
+                            const asns = value.split(",").filter(i => i !== "" && !Number.isNaN(Number(i)));
                             return asns.length > 0;
                         }
                     },
@@ -317,7 +317,7 @@ export default class Input {
                             )
                         ];
 
-                        for (let prefix of uniquePrefixes) {
+                        for (const prefix of uniquePrefixes) {
                             const oldPrefix = oldPrefixList[prefix];
                             const newPrefix = newPrefixList[prefix];
 
@@ -371,8 +371,8 @@ export default class Input {
     };
 
     setReGeneratePrefixList = () => {
+        // False if undefined
         if (this.config.generatePrefixListEveryDays! >= 1) {
-            // False if undefined
             const refreshTimer = Math.ceil(this.config.generatePrefixListEveryDays!) * 24 * 3600 * 1000;
             if (this.regeneratePrefixListTimer) {
                 clearTimeout(this.regeneratePrefixListTimer);

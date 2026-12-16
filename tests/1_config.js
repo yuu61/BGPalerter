@@ -39,7 +39,6 @@ const eventually = require("./helpers/eventually");
 chai.use(chaiSubset);
 const expect = chai.expect;
 const volume = "volumetests/";
-const asyncTimeout = 120000;
 
 global.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
 global.EXTERNAL_DELAY_TEST = 200;

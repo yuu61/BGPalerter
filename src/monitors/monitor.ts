@@ -164,7 +164,7 @@ export default class Monitor<M = any, E = any> {
                 let earliest = Infinity;
                 let latest = -Infinity;
 
-                for (let alert of alerts) {
+                for (const alert of alerts) {
                     earliest = Math.min((alert.matchedMessage as BgpMessage)?.timestamp ?? alert.timestamp, earliest);
                     latest = Math.max((alert.matchedMessage as BgpMessage)?.timestamp ?? alert.timestamp, latest);
                 }
@@ -192,7 +192,7 @@ export default class Monitor<M = any, E = any> {
         matchedMessage: M,
         extra: E
     ): boolean => {
-        const now = new Date().getTime();
+        const now = Date.now();
         const context = {
             timestamp: now,
             affected,
@@ -225,16 +225,16 @@ export default class Monitor<M = any, E = any> {
     };
 
     _publishFadeOffGroups = () => {
-        const now = new Date().getTime();
+        const now = Date.now();
 
-        for (let id in this.fadeOff) {
+        for (const id in this.fadeOff) {
             this._publishGroupId(id, now);
         }
 
         if (!this.config.alertOnlyOnce) {
-            for (let id in this.alerts) {
+            for (const id in this.alerts) {
+                // False if undefined
                 if (now > this.sent[id]! + this.internalConfig.notificationInterval) {
-                    // False if undefined
                     delete this.sent[id];
                 }
             }
@@ -317,7 +317,7 @@ export default class Monitor<M = any, E = any> {
     getMonitoredAsMatch = (originAS: AS): MonitoredAS | null => {
         const monitored = this.input.getMonitoredASns();
 
-        for (let m of monitored) {
+        for (const m of monitored) {
             if (originAS.includes(m.asn)) {
                 return m;
             }

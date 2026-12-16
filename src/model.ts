@@ -44,7 +44,7 @@ export class Path {
     }
 
     getSimplePath(): number[] {
-        return this.value.map(i => i.numbers?.[0]).flat();
+        return this.value.flatMap(i => i.numbers?.[0]);
     }
 
     getNeighbors(of: AS): [AS | null, AS | null] {
@@ -89,7 +89,7 @@ export class AS {
 
         if (["string", "number"].includes(typeof numbers)) {
             this.numbers = [numbers as number];
-        } else if (numbers instanceof Array && numbers.length) {
+        } else if (Array.isArray(numbers) && numbers.length) {
             if (numbers.length > 1) {
                 this.ASset = true;
             }
@@ -100,7 +100,8 @@ export class AS {
             this.numbers = this.numbers.map(i => parseInt(i as unknown as string)) as NonEmptyArray<number>;
 
             const key = this.numbers.join("-");
-            if (!!AS._instances[key]) {
+            if (AS._instances[key]) {
+                // biome-ignore lint/correctness/noConstructorReturn: there is only one instance for each AS
                 return AS._instances[key];
             }
 
@@ -122,11 +123,12 @@ export class AS {
                 this.numbers.every(asn => {
                     try {
                         const intAsn = parseInt(asn as unknown as string);
+                        // biome-ignore lint/suspicious/noDoubleEquals: asn can be a string, and it must be compared as a number
                         if (intAsn != asn) {
                             return false;
                         }
                         asn = intAsn;
-                    } catch (e) {
+                    } catch {
                         return false;
                     }
 

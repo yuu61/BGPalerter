@@ -50,7 +50,7 @@ export default class UptimeApi extends Uptime {
         super(connectors, params);
         this.server = null;
         this.connectors = connectors;
-        let restDefault = env.config.rest || {port: params.port, host: params.host};
+        const restDefault = env.config.rest || {port: params.port, host: params.host};
         const rest = new RestApi(restDefault);
 
         rest.addUrl("/status", this.respond).catch(error => {

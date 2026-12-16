@@ -133,9 +133,7 @@ const loggerTransports = {
 };
 
 const wlogger: Logger = {
-    log: function (data: LogEntry) {
-        return loggerTransports[data.level].log(data);
-    }
+    log: (data: LogEntry) => loggerTransports[data.level].log(data)
 };
 
 config.monitors = config.monitors || [];
@@ -165,7 +163,9 @@ config.monitors.push({
 
 if (!config.reports.some(report => report.channels.includes("software-update"))) {
     // Check if software-update channel is declared
-    config.reports.forEach(report => report.channels.push("software-update")); // If not, declare it everywhere
+    config.reports.forEach(report => {
+        report.channels.push("software-update"); // If not, declare it everywhere
+    });
 }
 
 config.connectors = config.connectors || [];

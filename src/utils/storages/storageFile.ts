@@ -15,7 +15,7 @@ export default class StorageFile extends Storage {
             if (!fs.existsSync(this.directory)) {
                 fs.mkdirSync(this.directory, {recursive: true});
             }
-        } catch (error) {
+        } catch {
             this.enabled = false;
         }
     }

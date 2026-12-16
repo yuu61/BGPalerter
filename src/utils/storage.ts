@@ -24,7 +24,7 @@ export default class Storage {
     set = (key: string, value: unknown): Promise<unknown> => {
         if (/^[A-Za-z0-9\-_]+$/i.test(key)) {
             const envelop = {
-                date: new Date().getTime(),
+                date: Date.now(),
                 value
             };
 
@@ -36,9 +36,9 @@ export default class Storage {
 
     get = (key: string): Promise<any> => {
         return this._get(key).then(data => {
-            if (!!data) {
+            if (data) {
                 const {date, value} = data;
-                const now = new Date().getTime();
+                const now = Date.now();
                 if (date + this.validity >= now) {
                     return value;
                 }

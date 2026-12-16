@@ -31,7 +31,7 @@ export default class ConfigYml extends Config {
         try {
             fs.writeFileSync(this.configFile, yaml.dump(config));
             yaml.load(fs.readFileSync(this.configFile, "utf8")); // Test readability and format
-        } catch (error) {
+        } catch {
             throw new Error("Cannot save the configuration in " + this.configFile);
         }
     };
@@ -76,7 +76,7 @@ export default class ConfigYml extends Config {
 
             const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile, "utf8")) || {};
 
-            for (let report of config.reports) {
+            for (const report of config.reports) {
                 const name = report.file;
                 const groups = userGroups[name];
                 if (userGroups[name]) {
@@ -92,7 +92,7 @@ export default class ConfigYml extends Config {
                 this._watchPrefixFileTimer = setTimeout(() => {
                     const userGroups = loadYaml<UserGroups>(fs.readFileSync(this.groupsFile!, "utf8")) || {};
 
-                    for (let report of config.reports) {
+                    for (const report of config.reports) {
                         const name = report.file;
                         const groups = userGroups[name];
 

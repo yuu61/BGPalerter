@@ -203,7 +203,7 @@ export default class ConnectorRIS extends Connector {
                 }
 
                 if (originAS && path.length()) {
-                    for (let announcement of announcements) {
+                    for (const announcement of announcements) {
                         const nextHop = announcement["next_hop"];
 
                         if (ipUtils.isValidIP(nextHop)) {
@@ -211,7 +211,7 @@ export default class ConnectorRIS extends Connector {
                                 acceptPrefix(prefix, possibleRIS)
                             );
 
-                            for (let prefix of prefixes) {
+                            for (const prefix of prefixes) {
                                 components.push({
                                     type: "announcement",
                                     prefix,
@@ -229,7 +229,7 @@ export default class ConnectorRIS extends Connector {
                     }
                 }
 
-                for (let prefix of withdrawals) {
+                for (const prefix of withdrawals) {
                     components.push({
                         type: "withdrawal",
                         prefix,
@@ -266,8 +266,9 @@ export default class ConnectorRIS extends Connector {
         this._checkCanary();
         message = JSON.parse(message);
         const path = (message.data || {}).path;
+        // Otherwise, don't alter the data
+        // biome-ignore lint/suspicious/noDoubleEquals: it matches also an AS set containing only this AS ([12654])
         if (path && path.length && path[path.length - 1] == 12654) {
-            // Otherwise, don't alter the data
             message.data.possibleRIS = true;
         }
         this._message(message);
@@ -347,7 +348,7 @@ export default class ConnectorRIS extends Connector {
             regex = regex.slice(-2) === ".*" ? regex.slice(0, -2) : regex;
             const regexTests = ["^[\\^]*\\d+[\\$]*$", "^[\\^]*[\\d+,]+\\d+[\\$]*$", "^[\\^]*\\[[\\d+,]+\\d+\\][\\$]*$"];
 
-            for (let r of regexTests) {
+            for (const r of regexTests) {
                 if (new RegExp(r).test(regex)) {
                     return regex;
                 }
@@ -440,7 +441,7 @@ export default class ConnectorRIS extends Connector {
                     this.subscribed[asnString] = true;
                 }
 
-                params.path = `${asnString}\$`;
+                params.path = `${asnString}$`;
 
                 this.ws!.send(
                     JSON.stringify({

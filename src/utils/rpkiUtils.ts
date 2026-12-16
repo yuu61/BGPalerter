@@ -84,8 +84,8 @@ export default class RpkiUtils {
         }
 
         if (this.params.markDataAsStaleAfterMinutes !== undefined) {
+            // With vrpFile it is null, which is compared as 0
             if (this.params.markDataAsStaleAfterMinutes <= this.params.refreshVrpListMinutes!) {
-                // With vrpFile it is null, which is compared as 0
                 this.logger.log({
                     level: "error",
                     message: `The specified markDataAsStaleAfterMinutes cannot be <= of refreshVrpListMinutes (${defaultMarkDataAsStaleAfterMinutes} minutes will be used).`
@@ -102,8 +102,8 @@ export default class RpkiUtils {
 
         this._loadRpkiValidator();
 
+        // False if undefined
         if (this.params.markDataAsStaleAfterMinutes! > 0) {
-            // False if undefined
             this._markAsStale();
             setInterval(this._markAsStale, this.params.markDataAsStaleAfterMinutes! * 60 * 1000);
         }
@@ -188,7 +188,7 @@ export default class RpkiUtils {
                         });
                     }
                 }
-            } catch (error) {
+            } catch {
                 this.logger.log({
                     level: "error",
                     message: "The provided VRPs file cannot be parsed. Using default vrpProvider."
@@ -205,7 +205,7 @@ export default class RpkiUtils {
     };
 
     _loadRpkiValidator = () => {
-        if (!!this.params.vrpFile) {
+        if (this.params.vrpFile) {
             const vrpFile = this.config.volume + this.params.vrpFile;
             this._loadRpkiValidatorFromVrpFile(vrpFile);
             this._watchVrpFile(vrpFile);
@@ -236,7 +236,7 @@ export default class RpkiUtils {
     _validateQueue = () => {
         const batch: Record<string, QueueItem[]> = {};
 
-        for (let {message, matchedRule, callback} of this.queue) {
+        for (const {message, matchedRule, callback} of this.queue) {
             const key = message.originAS.getId() + "-" + message.prefix;
             batch[key] = batch[key] || [];
             batch[key].push({message, matchedRule, callback});
@@ -253,9 +253,9 @@ export default class RpkiUtils {
             })
         )
             .then((results = []) => {
-                for (let result of results) {
+                for (const result of results) {
                     const key = result.origin.getId() + "-" + result.prefix;
-                    for (let {message, matchedRule, callback} of batch[key]!) {
+                    for (const {message, matchedRule, callback} of batch[key]!) {
                         callback(result, message, matchedRule);
                     }
                 }
@@ -287,7 +287,7 @@ export default class RpkiUtils {
             return Promise.all(
                 batch.map(({prefix, origin}) => {
                     return this.rpki
-                        .validate(prefix, [origin.getValue()].flat()?.[0]!, true) // Validate first origin
+                        .validate(prefix, [origin.getValue()].flat()[0]!, true) // Validate first origin
                         .then(result => {
                             if (origin.isASset()) {
                                 // AS SET are always invalid

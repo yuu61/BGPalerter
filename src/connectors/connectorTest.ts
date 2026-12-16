@@ -68,7 +68,7 @@ export default class ConnectorTest extends Connector {
                 const withdrawals = message["withdrawals"] || [];
                 const peer = message["peer"];
                 const communities = message["community"] || [];
-                const timestamp = new Date().getTime();
+                const timestamp = Date.now();
                 let path: Path, originAS: AS | null;
 
                 if (message["path"] && message["path"].length) {
@@ -80,7 +80,7 @@ export default class ConnectorTest extends Connector {
                 }
 
                 if (originAS && path.length()) {
-                    for (let announcement of announcements) {
+                    for (const announcement of announcements) {
                         const nextHop = announcement["next_hop"];
 
                         if (ipUtils.isValidIP(nextHop)) {
@@ -88,7 +88,7 @@ export default class ConnectorTest extends Connector {
                                 ipUtils.isValidPrefix(prefix)
                             );
 
-                            for (let prefix of prefixes) {
+                            for (const prefix of prefixes) {
                                 components.push({
                                     type: "announcement",
                                     prefix,
@@ -105,7 +105,7 @@ export default class ConnectorTest extends Connector {
                     }
                 }
 
-                for (let prefix of withdrawals) {
+                for (const prefix of withdrawals) {
                     components.push({
                         type: "withdrawal",
                         prefix,
@@ -695,7 +695,7 @@ export default class ConnectorTest extends Connector {
             updates.forEach(update => {
                 this._message(update);
                 if (type === "visibility") {
-                    let peer = update.data.peer.split(".");
+                    const peer = update.data.peer.split(".");
                     peer[3] = Math.min(parseInt(peer[3]!) + 1, 254) as unknown as string;
                     update.data.peer = peer.join(".");
                 }

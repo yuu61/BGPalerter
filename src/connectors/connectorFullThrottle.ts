@@ -135,13 +135,13 @@ export default class ConnectorFullThrottle extends Connector {
             const aggregator = message["aggregator"] || null;
             const peer = message["peer"];
 
-            for (let announcement of announcements) {
+            for (const announcement of announcements) {
                 const nextHop = announcement["next_hop"];
                 const prefixes = announcement["prefixes"] || [];
-                let path = new Path(message["path"]!.map(i => new AS(i)));
-                let originAS = path.getLast()!;
+                const path = new Path(message["path"]!.map(i => new AS(i)));
+                const originAS = path.getLast()!;
 
-                for (let prefix of prefixes) {
+                for (const prefix of prefixes) {
                     components.push({
                         type: "announcement",
                         prefix,
@@ -154,7 +154,7 @@ export default class ConnectorFullThrottle extends Connector {
                 }
             }
 
-            for (let prefix of withdrawals) {
+            for (const prefix of withdrawals) {
                 components.push({
                     type: "withdrawal",
                     prefix,

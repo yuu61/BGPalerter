@@ -69,7 +69,7 @@ export default class ConnectorRISDump extends Connector {
             this.storage
                 .get(`run-${this.name}`)
                 .then(date => {
-                    if (date && !isNaN(date)) {
+                    if (date && !Number.isNaN(Number(date))) {
                         this.lastRun = moment.unix(parseInt(date)).utc();
                     }
                 })
@@ -116,7 +116,7 @@ export default class ConnectorRISDump extends Connector {
                     const dump: DumpEntry[] = data.data.data.initial_state;
                     const sent: Record<string, boolean> = {};
 
-                    for (let entry of dump) {
+                    for (const entry of dump) {
                         const path = new Path((entry.path || []).map(i => new AS(i)));
                         sent[entry.target_prefix] = true;
                         this._message({
@@ -134,7 +134,7 @@ export default class ConnectorRISDump extends Connector {
 
                     if (this.withdrawNotVisible) {
                         // This feature is not reachable for now
-                        for (let entry of dump) {
+                        for (const entry of dump) {
                             if (!sent[entry.target_prefix]) {
                                 this._message({
                                     type: "withdrawal",

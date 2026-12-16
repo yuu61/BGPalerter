@@ -49,14 +49,14 @@ export default class reportMatrix extends ReportHTTP {
     constructor(channels: string[], params: ReportMatrixParams, env: Env) {
         const hooks: Record<string, string> = {};
 
-        for (let userGroup in params?.roomIds ?? []) {
+        for (const userGroup in params?.roomIds ?? []) {
             hooks[userGroup] = brembo.build(params?.homeserverUrl, {
                 path: [
                     "_matrix",
                     "client",
                     "v3",
                     "rooms",
-                    encodeURIComponent(params?.roomIds[userGroup]!),
+                    encodeURIComponent(params.roomIds[userGroup]!),
                     "send",
                     "m.room.message"
                 ]

@@ -82,7 +82,7 @@ export default class Report {
         this.params = params;
         this.enabled = true;
 
-        for (let channel of channels) {
+        for (const channel of channels) {
             env.pubSub.subscribe(channel, (content, message) => {
                 return this.report(message, content);
             });
@@ -126,7 +126,7 @@ export default class Report {
 
     getContext = (channel: string, content: AlertGroup): ReportContext => {
         try {
-            let context: ReportContext = {
+            const context: ReportContext = {
                 summary: content.message,
                 earliest: moment(content.earliest).utc().format("YYYY-MM-DD HH:mm:ss"),
                 latest: moment(content.latest).utc().format("YYYY-MM-DD HH:mm:ss"),
@@ -141,11 +141,11 @@ export default class Report {
             };
 
             let matched: MatchedRule | null = null;
-            let pathsCount: Record<string, number> = {};
+            const pathsCount: Record<string, number> = {};
             let sortedPathIndex: [string, number][];
 
+            // False if undefined
             if (this.params.showPaths! > 0) {
-                // False if undefined
                 content.data
                     .filter(i => i?.matchedMessage?.path?.length() > 1)
                     .map(i => JSON.stringify(i.matchedMessage.path.getValues().slice(channel === "path" ? 0 : 1)))

@@ -52,7 +52,7 @@ export default class ConnectorFactory {
     loadConnectors = () => {
         const connectors = Object.keys(this.connectors);
         if (connectors.length === 0) {
-            for (let connector of env.config.connectors) {
+            for (const connector of env.config.connectors) {
                 this.connectors[connector.name] = new connector.class(connector.name, connector.params || {}, env);
             }
         }

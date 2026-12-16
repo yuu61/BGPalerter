@@ -30,7 +30,7 @@ function diff(vrpsOld: Vrp[], vrpsNew: Vrp[], asn: number | number[], prefixesIn
 
     const index: Record<string, VrpDiff[]> = {};
 
-    for (let vrp of filteredVrpsOld.concat(filteredVrpsNew)) {
+    for (const vrp of filteredVrpsOld.concat(filteredVrpsNew)) {
         const key = `${vrp.ta}-${vrp.prefix}-${vrp.asn}-${vrp.maxLength}`;
         index[key] = index[key] || [];
         index[key].push(vrp);

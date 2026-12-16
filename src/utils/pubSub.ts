@@ -13,8 +13,8 @@ export default class PubSub {
     }
 
     publish(channel: string, content: unknown) {
-        for (let clb of this.callbacks[channel] || []) {
-            new Promise(function (resolve, reject) {
+        for (const clb of this.callbacks[channel] || []) {
+            new Promise((resolve, reject) => {
                 resolve(clb(content, channel)); // If it is a promise, catch() handles also its errors
             }).catch(console.log);
         }

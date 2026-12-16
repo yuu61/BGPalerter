@@ -60,7 +60,7 @@ export default class ReportPullAPI extends Report {
         this.maxAlertsAmount = Math.min(this.params.maxAlertsAmount || 25, 100);
         this.lastQuery = null;
 
-        let restDefault = env.config.rest || {port: params.port, host: params.host};
+        const restDefault = env.config.rest || {port: params.port, host: params.host};
         const rest = new RestApi(restDefault);
 
         rest.addUrl("/alerts", this.respond).catch(error => {
@@ -96,7 +96,7 @@ export default class ReportPullAPI extends Report {
             data: this._getAlerts(req.params)
         });
         next();
-        this.lastQuery = new Date().getTime();
+        this.lastQuery = Date.now();
     };
 
     _getAlerts = ({hash, group}: {hash?: string; group?: string}) => {
@@ -124,7 +124,7 @@ export default class ReportPullAPI extends Report {
             groups = groups.length ? [...new Set(groups)] : ["default"];
             content.hash = md5(content.id);
 
-            for (let group of groups) {
+            for (const group of groups) {
                 this.alerts.push({
                     group,
                     alert: content

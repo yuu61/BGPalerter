@@ -87,7 +87,7 @@ export default class ReportWebex extends Report {
 
             groups = groups.length ? [...new Set(groups)] : ["default"];
 
-            for (let group of groups) {
+            for (const group of groups) {
                 const url = this.getUserGroup(group);
                 if (url) {
                     this._sendWebexMessage(url, message, content);

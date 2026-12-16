@@ -33,6 +33,7 @@ jobs:
       - name: Build
         run: |
           npm install
+          npx biome ci --error-on-warnings
           npm run typecheck
           npm run compile
 

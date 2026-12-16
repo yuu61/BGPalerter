@@ -92,7 +92,7 @@ export default class MonitorHijack extends Monitor<Announcement, RpkiResult> {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
-        for (let matchedRule of matchedRules) {
+        for (const matchedRule of matchedRules) {
             if (!matchedRule.ignore && !matchedRule.asn.includes(message.originAS)) {
                 this.validate(message, matchedRule);
             }

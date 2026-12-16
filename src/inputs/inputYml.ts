@@ -93,7 +93,7 @@ export default class InputYml extends Input {
     };
 
     stopWatching = () => {
-        for (let file of this._watchedPrefixFiles) {
+        for (const file of this._watchedPrefixFiles) {
             fs.unwatchFile(file, this._prefixFileWatcher);
         }
         this._watchedPrefixFiles = [];
@@ -106,7 +106,7 @@ export default class InputYml extends Input {
             let newPrefixList: MonitoredPrefix[] = [];
             let newAsList: MonitoredAS[] = [];
 
-            for (let prefixesFile of this.config.monitoredPrefixesFiles) {
+            for (const prefixesFile of this.config.monitoredPrefixesFiles) {
                 const file = this.config.volume + prefixesFile;
                 let monitoredPrefixesFile = {} as PrefixList;
                 let fileContent: string;
@@ -211,12 +211,12 @@ export default class InputYml extends Input {
 
     validate = (fileContent: PrefixList): boolean => {
         let prefixesError: (string | null)[] = [];
-        let optionsError: string[] = [];
+        const optionsError: string[] = [];
 
         const options = fileContent.options;
 
         if (options && options.monitorASns) {
-            for (let item in options.monitorASns) {
+            for (const item in options.monitorASns) {
                 if (!new AS(item).isValid()) {
                     optionsError.push("Not a valid AS number in monitorASns");
                 }
@@ -246,7 +246,7 @@ export default class InputYml extends Input {
                 }
                 if (["string", "number"].includes(typeof item.asn)) {
                     asns = [item.asn as number | string];
-                } else if (item.asn instanceof Array) {
+                } else if (Array.isArray(item.asn)) {
                     asns = item.asn;
                 } else {
                     return "Not a valid AS number for: " + prefix;
@@ -283,17 +283,18 @@ export default class InputYml extends Input {
                 if (item.path) {
                     ((item.path as PathRule[]).length ? (item.path as PathRule[]) : [item.path as PathRule])
                         // @ts-expect-error not all the paths return a value, and the errors returned here (and by _validateRegex) are ignored: the rules are never rejected
+                        // biome-ignore lint/suspicious/useIterableCallbackReturn: same reason
                         .map(rule => {
                             if (!rule.matchDescription) {
                                 return "No matchDescription set";
                             }
                             this._validateRegex(rule.match);
                             this._validateRegex(rule.notMatch);
-                            if (rule.maxLength && !(typeof rule.maxLength == "number" && rule.maxLength > 1)) {
+                            if (rule.maxLength && !(typeof rule.maxLength === "number" && rule.maxLength > 1)) {
                                 return "Not valid maxLength";
                             }
 
-                            if (rule.minLength && !(typeof rule.minLength == "number" && rule.minLength > 1)) {
+                            if (rule.minLength && !(typeof rule.minLength === "number" && rule.minLength > 1)) {
                                 return "Not valid minLength";
                             }
                         });
@@ -315,7 +316,7 @@ export default class InputYml extends Input {
         if (regex) {
             try {
                 new RegExp(regex);
-            } catch (e) {
+            } catch {
                 return "Not valid Path regex" + regex;
             }
         }
@@ -353,7 +354,7 @@ export default class InputYml extends Input {
             const prefixes: Record<string, unknown> = {};
             const monitorASns: PrefixListOptions["monitorASns"] = {};
 
-            for (let rule of this.prefixes) {
+            for (const rule of this.prefixes) {
                 const item = JSON.parse(JSON.stringify(rule));
                 prefixes[rule.prefix] = item;
                 item.asn = rule.asn.getValue();
@@ -366,7 +367,7 @@ export default class InputYml extends Input {
                 }
             }
 
-            for (let asnRule of this.asns) {
+            for (const asnRule of this.asns) {
                 monitorASns[asnRule.asn.getValue() as number] = {
                     group: [asnRule.group].flat(),
                     upstreams: asnRule.upstreams ? asnRule.upstreams.numbers : null,

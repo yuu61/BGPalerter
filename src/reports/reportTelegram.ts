@@ -46,7 +46,7 @@ export default class reportTelegram extends ReportHTTP {
     constructor(channels: string[], params: ReportTelegramParams, env: Env) {
         const hooks: Record<string, string> = {};
 
-        for (let userGroup in params.chatIds) {
+        for (const userGroup in params.chatIds) {
             hooks[userGroup] = params.botUrl;
         }
         hooks["default"] = params.botUrl;

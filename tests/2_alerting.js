@@ -572,7 +572,7 @@ describe("Status storage", function () {
     it("alerts stored", async function () {
         const files = fs.readdirSync(cacheCloneDirectory);
 
-        for (let f of files) {
+        for (const f of files) {
             const fileClone = cacheCloneDirectory + f;
             const fileOriginal = volume + ".cache/" + f;
 

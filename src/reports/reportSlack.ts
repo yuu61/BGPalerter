@@ -59,7 +59,7 @@ export default class ReportSlack extends ReportHTTP {
             });
         };
 
-        for (let channel of channels) {
+        for (const channel of channels) {
             templates[channel] = getTemplateItem(colors[channel] || defaultColor);
         }
         templates["default"] = getTemplateItem(defaultColor);

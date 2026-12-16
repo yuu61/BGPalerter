@@ -76,7 +76,7 @@ export default class MonitorPathNeighbors extends Monitor<Announcement, Neighbor
         new Promise((resolve, reject) => {
             const path = message.path;
 
-            for (let monitoredAs of this.monitored) {
+            for (const monitoredAs of this.monitored) {
                 if (monitoredAs.upstreams !== undefined || monitoredAs.downstreams !== undefined) {
                     const [left, right] = path.getNeighbors(monitoredAs.asn);
 

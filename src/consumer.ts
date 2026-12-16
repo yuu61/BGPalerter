@@ -46,7 +46,7 @@ export default class Consumer {
         this.logger = env.logger;
         this.connectors = {};
 
-        for (let connector of env.config.connectors) {
+        for (const connector of env.config.connectors) {
             this.connectors[connector.name] = connector.class;
         }
 
@@ -68,7 +68,7 @@ export default class Consumer {
     _createAll = <D, C>(definitions: D[], create: (definition: D) => C): C[] => {
         const components: C[] = [];
 
-        for (let definition of definitions) {
+        for (const definition of definitions) {
             try {
                 components.push(create(definition));
             } catch (error) {
@@ -84,12 +84,12 @@ export default class Consumer {
 
     dispatch = (buffer: BufferItem[]) => {
         try {
-            for (let data of buffer) {
+            for (const data of buffer) {
                 const connector = data.connector;
                 const messagesRaw = data.message;
                 const messages = this.connectors[connector]!.transform(messagesRaw) || [];
 
-                for (let monitor of this.monitors) {
+                for (const monitor of this.monitors) {
                     try {
                         // Blocking filtering to reduce stack usage
                         for (const message of messages.filter(monitor.filter)) {

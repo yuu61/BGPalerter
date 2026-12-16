@@ -21,7 +21,8 @@ export default class RestApi {
         this.urls = {};
         this._serverPromise = null;
 
-        if (!!RestApi._instance) {
+        if (RestApi._instance) {
+            // biome-ignore lint/correctness/noConstructorReturn: the class is a singleton
             return RestApi._instance;
         }
 
@@ -34,8 +35,8 @@ export default class RestApi {
                 try {
                     if (this.port) {
                         this.server = express();
+                        // Without host, it listens on all the addresses
                         this.server.listen(this.port, (this.host || undefined) as string, () => {
-                            // Without host, it listens on all the addresses
                             this.enabled = true;
                             resolve();
                         });

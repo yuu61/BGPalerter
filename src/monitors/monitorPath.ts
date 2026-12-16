@@ -111,7 +111,7 @@ export default class MonitorPath extends Monitor<Announcement, PathExtra> {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
-        for (let matchedRule of matchedRules) {
+        for (const matchedRule of matchedRules) {
             if (!matchedRule.ignore && matchedRule.path) {
                 const pathRules = (matchedRule.path as PathRule[]).length
                     ? (matchedRule.path as PathRule[])

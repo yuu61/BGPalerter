@@ -64,13 +64,13 @@ export default class MonitorAS extends Monitor<Announcement> {
         const matchPerPrefix: Record<string, string[]> = {};
         const prefixesOut: string[] = [];
 
-        for (let m of matchedMessages) {
+        for (const m of matchedMessages) {
             // Get the number of peers that triggered the alert for each prefix
             matchPerPrefix[m.prefix] = matchPerPrefix[m.prefix] || [];
             matchPerPrefix[m.prefix]!.push(m.peer);
         }
 
-        for (let p in matchPerPrefix) {
+        for (const p in matchPerPrefix) {
             // Check if any of the prefixes went above the thresholdMinPeers
             const peers = [...new Set(matchPerPrefix[p])];
             if (peers.length >= this.thresholdMinPeers) {
@@ -97,10 +97,10 @@ export default class MonitorAS extends Monitor<Announcement> {
                 const matchedPrefixRules = this.getMoreSpecificMatches(messagePrefix, true, false);
 
                 if (this.skipPrefixMatch) {
-                    const skipMatches = matchedPrefixRules.map(i => i.group).flat();
+                    const skipMatches = matchedPrefixRules.flatMap(i => i.group);
                     const goodMatches = [matchedASRule.group].flat();
 
-                    for (let g of goodMatches) {
+                    for (const g of goodMatches) {
                         if (!skipMatches.includes(g)) {
                             this.publishAlert(
                                 messageOrigin.getId().toString() + "-" + messagePrefix,

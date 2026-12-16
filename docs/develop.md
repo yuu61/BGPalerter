@@ -11,6 +11,8 @@ To start development see how to install the source [here](installation.md#runnin
 
 * `npm run typecheck` to check the types (the build doesn't check them)
 
+* `npm run lint` to check the code style and the common mistakes with [Biome](https://biomejs.dev/), `npm run lint-fix` to format the code and apply the safe fixes
+
 * `npm run inspect` to run the application with the inspect flag, which allows profiling in Chrome (chrome://inspect).
 
 * `npm run build` to compile and build OS native applications
@@ -29,6 +31,15 @@ The source code is written in TypeScript, the tests are in JavaScript. Babel rem
 * An optional property cannot be explicitly set to `undefined` (`exactOptionalPropertyTypes`). If it can be, add `| undefined` to its type, but first check that the `undefined` doesn't overwrite a default value (e.g., with `Object.assign`).
 * Two checks are not enabled on purpose: `noUnusedParameters`, since many parameters document the signature to implement, and `erasableSyntaxOnly`, since it doesn't allow `export =`.
 * The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
+
+## Biome notes
+
+Biome formats and checks the `.ts` and `.js` files, the configuration is in `biome.jsonc`. The CI fails if there are errors or warnings.
+
+* The reason why a rule is not enabled is written next to it in `biome.jsonc`.
+* If a rule is wrong only in one place, use `// biome-ignore <rule>: <reason>` instead of disabling it.
+* To merge the changes of the original repository, use `git merge -Xignore-cr-at-eol`. Many of its files have CRLF line endings, while here the `.ts` and `.js` files have LF: without the option, almost every change is a conflict.
+* Review the fixes before using `--unsafe`: some of them change the behavior (e.g., the ones replacing `==` and `isNaN`).
 
 ## Composition notes
 

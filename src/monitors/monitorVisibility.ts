@@ -78,9 +78,9 @@ export default class MonitorVisibility extends Monitor<Withdrawal> {
         const messagePrefix = message.prefix;
         const matchedRules = this.getMoreSpecificMatches(messagePrefix, false);
 
-        for (let matchedRule of matchedRules) {
+        for (const matchedRule of matchedRules) {
             if (!matchedRule.ignore && ipUtils._isEqualPrefix(matchedRule.prefix, messagePrefix)) {
-                let key = matchedRule.prefix;
+                const key = matchedRule.prefix;
 
                 this.publishAlert(key, matchedRule.asn.getId(), matchedRule, message, {});
             }

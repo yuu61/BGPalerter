@@ -50,21 +50,21 @@ export default class WebSocket {
         if (this.ws) {
             try {
                 this.ws.ping();
-            } catch (e) {
+            } catch {
                 // Nothing to do
             }
         }
     };
 
     _pingReceived = () => {
-        this.lastPingReceived = new Date().getTime();
+        this.lastPingReceived = Date.now();
     };
 
     _pingCheck = () => {
         const nPings = 6;
         if (this.ws) {
             this._ping();
-            if (this.lastPingReceived! + this.pingInterval * nPings < new Date().getTime()) {
+            if (this.lastPingReceived! + this.pingInterval * nPings < Date.now()) {
                 this._publishError(`The WebSocket client didn't receive ${nPings} pings. Disconnecting.`);
                 this.disconnect();
                 this.connect();
@@ -186,7 +186,7 @@ export default class WebSocket {
                 clearInterval(this.pingIntervalTimer);
                 this.pingIntervalTimer = null;
             }
-        } catch (e) {
+        } catch {
             // Nobody cares
         }
     };

@@ -96,8 +96,8 @@ export default class ReportHTTP extends Report {
         if (url) {
             const context = this.getContext(channel, content);
 
+            // False if undefined
             if (this.params.showPaths! > 0 && context.pathNumber! > 0) {
-                // False if undefined
                 context.summary = `${context.summary}. Top ${context.pathNumber} most used AS paths: ${context.paths}.`;
             }
             const blob = this.parseTemplate(this.getTemplate(group, channel, content), context);
@@ -127,7 +127,7 @@ export default class ReportHTTP extends Report {
 
             groups = groups.length ? [...new Set(groups)] : ["default"];
 
-            for (let group of groups) {
+            for (const group of groups) {
                 this._sendHTTPMessage(group, channel, content);
             }
         }
