@@ -68,13 +68,13 @@
         "typescript": "^7.0.2"
     },
     "dependencies": {
+        "@inquirer/prompts": "=10.0.0",
         "@sentry/node": "11.27.0",
         "batch-promises": "^0.0.3",
         "brembo": "^2.2.2",
         "deepmerge": "^4.3.1",
         "express": "^5.3.0",
         "fast-file-logger": "^1.1.11",
-        "inquirer": "=12.11.1",
         "ip-sub": "^1.9.1",
         "js-yaml": "^5.6.0",
         "kafkajs": "^2.2.4",
