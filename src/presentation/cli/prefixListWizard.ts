@@ -30,76 +30,60 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-import inquirer from "inquirer";
+import {confirm, input} from "@inquirer/prompts";
 import type {PrefixListWizard} from "../../application/ports/prefixListWizard";
 
 const prefixListWizard: PrefixListWizard = {
-    getParameters: () =>
-        inquirer
-            .prompt([
-                {
-                    type: "confirm",
-                    name: "continue",
-                    message: "The file prefixes.yml cannot be loaded. Do you want to auto-configure BGPalerter?",
-                    default: true
-                }
-            ])
-            .then(answer => {
-                if (!answer.continue) {
-                    throw new Error("Nothing to monitor.");
-                }
+    getParameters: async () => {
+        const autoConfigure = await confirm({
+            message: "The file prefixes.yml cannot be loaded. Do you want to auto-configure BGPalerter?",
+            default: true
+        });
 
-                return inquirer.prompt([
-                    {
-                        type: "input",
-                        name: "asns",
-                        message: "Which Autonomous System(s) you want to monitor? (comma-separated, e.g., 2914,3333)",
-                        default: "",
-                        validate: value => {
-                            const asns = value.split(",").filter(i => i !== "" && !Number.isNaN(Number(i)));
-                            return asns.length > 0;
-                        }
-                    },
+        if (!autoConfigure) {
+            throw new Error("Nothing to monitor.");
+        }
 
-                    {
-                        type: "confirm",
-                        name: "m",
-                        message: "Do you want to be notified when your AS is announcing a new prefix?",
-                        default: true
-                    },
+        const answer = await input({
+            message: "Which Autonomous System(s) you want to monitor? (comma-separated, e.g., 2914,3333)",
+            default: "",
+            validate: value => {
+                const asns = value.split(",").filter(i => i !== "" && !Number.isNaN(Number(i)));
+                return asns.length > 0;
+            }
+        });
+        const asns = answer.split(",");
 
-                    {
-                        type: "confirm",
-                        name: "upstreams",
-                        message: "Do you want to be notified when a new upstream AS appears in a BGP path?",
-                        default: true
-                    },
-                    {
-                        type: "confirm",
-                        name: "downstreams",
-                        message: "Do you want to be notified when a new downstream AS appears in a BGP path?",
-                        default: true
-                    }
-                ]);
-            })
-            .then(nextAnswers => {
-                const asns = nextAnswers.asns.split(",");
+        const notifyNewPrefixes = await confirm({
+            message: "Do you want to be notified when your AS is announcing a new prefix?",
+            default: true
+        });
 
-                return {
-                    asnList: asns,
-                    exclude: [],
-                    excludeDelegated: true,
-                    prefixes: null,
-                    monitoredASes: nextAnswers.m ? asns : [],
-                    debug: false,
-                    historical: false,
-                    group: null,
-                    append: false,
-                    logger: null,
-                    upstreams: Boolean(nextAnswers.upstreams),
-                    downstreams: Boolean(nextAnswers.downstreams)
-                };
-            })
+        const upstreams = await confirm({
+            message: "Do you want to be notified when a new upstream AS appears in a BGP path?",
+            default: true
+        });
+
+        const downstreams = await confirm({
+            message: "Do you want to be notified when a new downstream AS appears in a BGP path?",
+            default: true
+        });
+
+        return {
+            asnList: asns,
+            exclude: [],
+            excludeDelegated: true,
+            prefixes: null,
+            monitoredASes: notifyNewPrefixes ? asns : [],
+            debug: false,
+            historical: false,
+            group: null,
+            append: false,
+            logger: null,
+            upstreams,
+            downstreams
+        };
+    }
 };
 
 export default prefixListWizard;
