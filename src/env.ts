@@ -31,15 +31,20 @@
  */
 
 import fs from "node:fs";
-import PubSub from "./utils/pubSub";
+import PubSub from "./application/pubSub";
 import FileLogger from "fast-file-logger";
 import {version} from "../package.json";
-import Storage from "./utils/storages/storageFile";
-import RpkiUtils from "./utils/rpkiUtils";
-import ConfigYml from "./config/configYml";
-import Config from "./config/config";
+import Storage from "./infrastructure/storage/storageFile";
+import RpkiUtils from "./infrastructure/rpki/rpkiUtils";
+import axios from "redaxios";
+import axiosEnrich from "./infrastructure/http/axiosEnrich";
+import ConfigYml from "./infrastructure/config/configYml";
+import Config from "./infrastructure/config/config";
+import prefixListWizard from "./presentation/cli/prefixListWizard";
 import {v4 as uuidv4} from "uuid";
-import type {Env, LoadedConfig, LogEntry, Logger} from "./types";
+import type {LoadedConfig} from "./application/environment";
+import type {Env} from "./types";
+import type {LogEntry, Logger} from "./application/ports/logger";
 
 const configConnector = new (globalThis.EXTERNAL_CONFIG_CONNECTOR || ConfigYml)();
 const vector = {
@@ -144,7 +149,7 @@ config.monitors.push({
 });
 
 (config as unknown as LoadedConfig).monitors = config.monitors.map(item => ({
-    class: require(item.external ? item.file : `./monitors/${item.file}`).default,
+    class: require(item.external ? item.file : `./application/monitors/${item.file}`).default,
     channel: item.channel,
     name: item.name,
     params: item.params
@@ -152,7 +157,7 @@ config.monitors.push({
 
 (config as unknown as LoadedConfig).reports = (config.reports || []).map(item => ({
     file: item.file,
-    class: require(item.external ? item.file : `./reports/${item.file}`).default,
+    class: require(item.external ? item.file : `./infrastructure/reports/${item.file}`).default,
     channels: item.channels,
     params: item.params
 }));
@@ -181,7 +186,7 @@ if ([...new Set(config.connectors)].length !== config.connectors.length) {
     }
 
     return {
-        class: require(item.external ? item.file : `./connectors/${item.file}`).default,
+        class: require(item.external ? item.file : `./infrastructure/connectors/${item.file}`).default,
         params: item.params,
         name: item.name
     };
@@ -195,6 +200,8 @@ vector.storage = new Storage({}, config as unknown as LoadedConfig);
 vector.config = config as unknown as LoadedConfig;
 vector.logger = wlogger;
 vector.pubSub = new PubSub();
+vector.http = axiosEnrich(axios, `${vector.clientId}/${vector.version}`);
+vector.prefixListWizard = prefixListWizard;
 vector.rpki = new RpkiUtils(vector);
 vector.instanceId = uuidv4();
 

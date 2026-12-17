@@ -32,12 +32,14 @@
 
 import cluster from "node:cluster";
 import fs from "node:fs";
-import inputYml from "./inputs/inputYml"; // Default input connector
+import inputYml from "./infrastructure/inputs/inputYml"; // Default input connector
 import type {Worker as ClusterWorker} from "node:cluster";
-import type Consumer from "./consumer";
-import type Input from "./inputs/input";
-import type PubSub from "./utils/pubSub";
-import type {ConfigConnectorConstructor, Env, InputConnectorConstructor, LoadedConfig, Logger} from "./types";
+import type Consumer from "./application/consumer";
+import type Input from "./infrastructure/inputs/input";
+import type PubSub from "./application/pubSub";
+import type {LoadedConfig} from "./application/environment";
+import type {ConfigConnectorConstructor, Env, InputConnectorConstructor} from "./types";
+import type {Logger} from "./application/ports/logger";
 
 export interface WorkerParams {
     configFile?: string | undefined;
@@ -73,24 +75,27 @@ export default class Worker {
         this.processMonitors = [];
 
         if (!this.config.multiProcess) {
-            this.main();
+            this.main(env);
             this.consumer = this._createConsumer(env);
         } else if (cluster.isPrimary) {
-            this.main(cluster.fork());
+            this.main(env, cluster.fork());
         } else {
             this.consumer = this._createConsumer(env);
         }
     }
 
     _createConsumer = (env: Env) => {
-        const ConsumerClass = (require("./consumer") as typeof import("./consumer")).default;
+        const ConsumerClass = (require("./application/consumer") as typeof import("./application/consumer")).default;
 
         return new ConsumerClass(env, this.input);
     };
 
-    main = (worker?: ClusterWorker) => {
-        const LossyBuffer = (require("./utils/lossyBuffer") as typeof import("./utils/lossyBuffer")).default;
-        const ConnectorFactory = (require("./connectorFactory") as typeof import("./connectorFactory")).default;
+    main = (env: Env, worker?: ClusterWorker) => {
+        const LossyBuffer = (require("./application/lossyBuffer") as typeof import("./application/lossyBuffer"))
+            .default;
+        const ConnectorFactory = (
+            require("./application/connectorFactory") as typeof import("./application/connectorFactory")
+        ).default;
 
         console.log("BGPalerter, version:", this.version, "environment:", this.config.environment);
 
@@ -106,7 +111,7 @@ export default class Worker {
             }
         }
 
-        const connectorFactory = new ConnectorFactory();
+        const connectorFactory = new ConnectorFactory(env);
 
         if (this.config.uptimeMonitor) {
             this.logger.log({
@@ -118,8 +123,8 @@ export default class Worker {
 
         if (this.config.processMonitors) {
             for (const uptimeEntry of this.config.processMonitors) {
-                const UptimeModule = require(`./processMonitors/${uptimeEntry.file}`).default;
-                this.processMonitors.push(new UptimeModule(connectorFactory, uptimeEntry.params));
+                const UptimeModule = require(`./infrastructure/processMonitors/${uptimeEntry.file}`).default;
+                this.processMonitors.push(new UptimeModule(connectorFactory, uptimeEntry.params, env));
             }
         }
 

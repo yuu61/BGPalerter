@@ -37,7 +37,7 @@ import axios from "redaxios";
 import eventually from "./helpers/eventually";
 import {collectAlerts, waitForAlerts} from "./helpers/alerts";
 import type Worker from "../src/worker";
-import type {AlertGroup} from "../src/types";
+import type {AlertGroup} from "../src/domain/alerting/alert";
 
 const volume = "volumetests/";
 const cacheCloneDirectory = "tests/.cache_clone/";

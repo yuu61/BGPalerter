@@ -94,11 +94,11 @@
     },
     "pkg": {
         "scripts": [
-            "./src/inputs/*.js",
-            "./src/monitors/*.js",
-            "./src/reports/*.js",
-            "./src/connectors/*.js",
-            "./src/processMonitors/*.js"
+            "./src/infrastructure/inputs/*.js",
+            "./src/application/monitors/*.js",
+            "./src/infrastructure/reports/*.js",
+            "./src/infrastructure/connectors/*.js",
+            "./src/infrastructure/processMonitors/*.js"
         ],
         "assets": [
             "./bin/config.yml"

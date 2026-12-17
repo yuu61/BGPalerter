@@ -32,7 +32,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import type {Logger} from "../../types";
+import type {Logger} from "../../application/ports/logger";
 
 const templateHijack = [
     "${summary}",
@@ -150,6 +150,8 @@ export default class EmailTemplates {
     declare indexedFiles: Record<string, string>;
 
     constructor(logger: Logger) {
+        // Relative to the working directory, the users can edit the templates. This file must stay in the same directory, so that
+        // the directory exists also in the compiled code (e.g., in Docker), where the user running BGPalerter may not be able to create it
         const directory = "src/reports/email_templates/";
         const templateFiles = [
             {
