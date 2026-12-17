@@ -84,7 +84,7 @@ Each monitor declaration is composed of:
 
 | Attribute | Description |
 |---|---|
-| file | Name of the file containing the monitor implementation. Monitor implementations are in the `monitors` directory. |
+| file | Name of the file containing the monitor implementation. Monitor implementations are in the `src/application/monitors` directory. |
 | channel | The name of the channel that will be used by the monitor to dispatch messages. If the inserted name doesn't correspond to an already existent channel, a new channel is created.|
 |name| The name associated to the monitor. Multiple monitors with the same implementation can be loaded with different names. This name will be used to annotate messages in order track from where they are coming from.|
 |params| A dictionary of parameters that can be useful for the functioning of the monitor. Different monitors with the same implementation can be initialized with different parameters. |
@@ -94,7 +94,7 @@ Each report declaration is composed of:
 
 | Attribute | Description |
 |---|---|
-| file | Name of the file containing the report implementation. Report implementations are in the `reports` directory. |
+| file | Name of the file containing the report implementation. Report implementations are in the `src/infrastructure/reports` directory. |
 |params| A dictionary of parameters that can be useful for the functioning of the report. It is common to have group declarations among the parameters. Different reports with the same implementation can be initialized with different parameters. |
 |channels| A [list](docs/prefixes.md#array) of channels the report module will listen (never write). Different reports with the same implementation can be initialized with a different list of channels to listen.|
 
@@ -103,7 +103,7 @@ Each connector is composed of:
 
 | Attribute | Description |
 |---|---|
-|file|Name of the file containing the connector implementation. Report implementations are in the `connectors` directory. |
+|file|Name of the file containing the connector implementation. Connector implementations are in the `src/infrastructure/connectors` directory. |
 |params| A dictionary of parameters that can be useful for the functioning of the connector.  E.g. the data source url, password, socket options|
 |name| The name that will be used to identify this connector and to annotate logs and messages. | 
 

@@ -39,43 +39,38 @@ import {setTimeout as sleep} from "node:timers/promises";
 import batchPromises from "batch-promises";
 import RpkiValidator from "rpki-validator";
 import {WebSocketServer} from "ws";
-import Consumer from "../src/consumer";
-import ConnectorRIS from "../src/connectors/connectorRIS";
-import InputYml from "../src/inputs/inputYml";
-import {AS, Path} from "../src/model";
-import Monitor from "../src/monitors/monitor";
-import MonitorHijack from "../src/monitors/monitorHijack";
-import MonitorRPKI from "../src/monitors/monitorRPKI";
-import MonitorVisibility from "../src/monitors/monitorVisibility";
-import Report from "../src/reports/report";
-import ReportAlerta from "../src/reports/reportAlerta";
-import ReportEmail from "../src/reports/reportEmail";
-import ReportSyslog from "../src/reports/reportSyslog";
-import ReportWebex from "../src/reports/reportWebex";
-import PubSub from "../src/utils/pubSub";
-import RestApi from "../src/utils/restApi";
-import RpkiUtils from "../src/utils/rpkiUtils";
-import WebSocket from "../src/utils/WebSocket";
+import Consumer from "../src/application/consumer";
+import ConnectorRIS from "../src/infrastructure/connectors/connectorRIS";
+import InputYml from "../src/infrastructure/inputs/inputYml";
+import {AS, Path} from "../src/domain/bgp/asPath";
+import Monitor from "../src/application/monitors/monitor";
+import MonitorHijack from "../src/application/monitors/monitorHijack";
+import MonitorRPKI from "../src/application/monitors/monitorRPKI";
+import MonitorVisibility from "../src/application/monitors/monitorVisibility";
+import Report from "../src/infrastructure/reports/report";
+import ReportAlerta from "../src/infrastructure/reports/reportAlerta";
+import ReportEmail from "../src/infrastructure/reports/reportEmail";
+import ReportSyslog from "../src/infrastructure/reports/reportSyslog";
+import ReportWebex from "../src/infrastructure/reports/reportWebex";
+import PubSub from "../src/application/pubSub";
+import RestApi from "../src/infrastructure/http/restApi";
+import RpkiUtils from "../src/infrastructure/rpki/rpkiUtils";
+import WebSocket from "../src/infrastructure/http/WebSocket";
 import eventually from "./helpers/eventually";
 import type {AddressInfo} from "node:net";
-import type Input from "../src/inputs/input";
-import type Storage from "../src/utils/storage";
-import type {RpkiResult, RpkiStatus} from "../src/utils/rpkiUtils";
-import type {
-    AlertGroup,
-    Announcement,
-    ConnectorConstructor,
-    Env,
-    LoadedConfig,
-    LoadedMonitor,
-    LoadedReport,
-    Message,
-    MonitoredPrefix,
-    PathRule,
-    PrefixList,
-    RestConfig,
-    RpkiConfig
-} from "../src/types";
+import type Input from "../src/infrastructure/inputs/input";
+import type Storage from "../src/application/ports/storage";
+import type {RpkiResult} from "../src/domain/rpki/rpkiResult";
+import type {RpkiStatus} from "../src/application/ports/rpki";
+import type {Env} from "../src/types";
+import type {AlertGroup} from "../src/domain/alerting/alert";
+import type {Announcement} from "../src/domain/bgp/messages";
+import type {ConnectorConstructor, LoadedConfig, LoadedMonitor, LoadedReport} from "../src/application/environment";
+import type {Message} from "../src/application/message";
+import type {MonitoredPrefix} from "../src/domain/monitoring/monitoredResources";
+import type {PathRule} from "../src/domain/monitoring/pathRule";
+import type {PrefixList} from "../src/domain/monitoring/prefixList";
+import type {RestConfig, RpkiConfig} from "../src/application/configuration";
 
 const volume = "volumetests/failures/";
 const asyncTimeout = 20000;

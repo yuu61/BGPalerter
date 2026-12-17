@@ -19,6 +19,45 @@ To start development see how to install the source [here](installation.md#runnin
 
 * `npm run generate-prefixes -- --a ASN(S) --o OUTPUT_FILE` to generate the monitored prefixes file
 
+## Architecture
+
+The code in `src/` is organized in four layers, following Domain-Driven Design. The application can import only the domain. The presentation and the infrastructure can import the application and the domain, but not each other.
+
+| Layer | Content |
+|---|---|
+| `src/domain/` | The rules about BGP and RPKI monitoring. No I/O, timers, logs, or configuration: the current time is always a parameter. |
+| `src/application/` | What BGPalerter does with these rules: the pipeline (`connectorFactory`, `lossyBuffer`, `pubSub`, `consumer`), the monitors, and the generation of the prefix list. The external services are described by the interfaces in `ports/`. |
+| `src/infrastructure/` | The implementation of the ports and everything else that communicates with the outside: connectors, reports, inputs (`prefixes.yml`), process monitors, configuration files, HTTP, RPKI data, and storage. |
+| `src/presentation/` | The interaction with the user, only in the terminal (`cli/`): the options of the command line, the help, and the questions of the auto configuration. |
+
+`index.ts`, `src/env.ts`, and `src/worker.ts` are the composition root: they know all the layers, load the components listed in `config.yml`, and pass them the same `env`. No other file in `src/` imports them.
+
+The domain is divided by subject:
+
+| Directory | Content |
+|---|---|
+| `bgp/` | Autonomous systems, AS paths, announcements and withdrawals. |
+| `monitoring/` | What the user monitors: prefixes, ASes, path rules, and the prefix list (format, validation, conversion, and merge). |
+| `detection/` | When a BGP message is an anomaly: unexpected origin, new more specific, loss of visibility, path rules, new neighbors. |
+| `alerting/` | The alerts and the life cycle of their groups: when they are sent, repeated, truncated, or dropped (fade-off). |
+| `rpki/` | RPKI results, routes that were valid, ROAs, trust anchors, and differences between two VRP lists. |
+| `shared/` | Functions without a business meaning. |
+
+Where to put the changes:
+
+* A new connector, report, or process monitor goes next to the existing ones in `src/infrastructure/`, a new monitor in `src/application/monitors/`. These directories contain only components and their base class, since `config.yml` refers to them by file name.
+* A monitor selects the messages, applies the thresholds, writes the text of the alerts, and publishes them. The condition that makes a message an anomaly goes in `src/domain/detection/`, the ones about ROAs and trust anchors in `src/domain/rpki/`. `monitorAS` and `monitorRPKI` still decide by themselves, with a few lines.
+* If the application needs something from outside, add an interface to `src/application/ports/`, implement it in `src/infrastructure/` (or in `src/presentation/`, if it's something to ask the user), declare it in `Env` (`src/application/environment.ts`), and create it in `src/env.ts`. The generation of the prefix list works also without `env`, hence it receives its ports as parameters. The domain doesn't use the ports, it receives only data.
+* A new option of the command line goes in `src/presentation/cli/arguments.ts`. The ones of `generate` are converted in `generateParameters.ts`.
+* The REST API (`/status` and `/alerts`) is in `src/infrastructure/`, since `uptimeApi` and `reportPullAPI` are components listed in `config.yml`.
+* Import each symbol from the file that declares it. There are no `index.ts` files in `src/`, and no re-exports.
+
+Biome reports the imports that don't respect the layers, types included (see `noRestrictedImports` in `biome.jsonc`). To use a new library in the domain or in the application, add it to the list, but only if it has no I/O. Biome doesn't check `require` (use it only in `index.ts`, `src/env.ts`, and `src/worker.ts`), the types written as `import("...")`, and the files outside the four layers: don't create other directories in `src/`.
+
+The names `Env`, `Input`, `Connector`, and `Report` exist twice. The ones in `src/application/` are interfaces, use them for the parameters and the fields. The ones in `src/infrastructure/` are the base classes to extend, while `Env` in `src/types.ts` is the actual environment created by `src/env.ts`.
+
+`src/reports/email_templates/` is not in `src/infrastructure/` on purpose: it is a path relative to the working directory, where the users customize the templates.
+
 ## TypeScript notes
 
 The source code and the tests are written in TypeScript. Babel removes the types and generates the JavaScript code, while `tsc` is used only to check the types.
@@ -30,7 +69,7 @@ The source code and the tests are written in TypeScript. Babel removes the types
 * An element of an array or of a dictionary can be `undefined` (`noUncheckedIndexedAccess`). Use `!` only if the code nearby guarantees that the element exists.
 * An optional property cannot be explicitly set to `undefined` (`exactOptionalPropertyTypes`). If it can be, add `| undefined` to its type, but first check that the `undefined` doesn't overwrite a default value (e.g., with `Object.assign`).
 * Two checks are not enabled on purpose: `noUnusedParameters`, since many parameters document the signature to implement, and `erasableSyntaxOnly`, since it doesn't allow `export =`.
-* The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
+* Each type is declared in the layer it belongs to (see [Architecture](#architecture)), and `src/types.ts` has only the ones of `src/env.ts` and `src/worker.ts`. The declarations of the dependencies without types are in `types/`.
 
 In the tests:
 

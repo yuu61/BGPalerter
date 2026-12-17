@@ -30,15 +30,18 @@ If the memory consumption during your analysis increases drastically, you may wa
 
 The analysis of the BGP messages happens in the monitor components.
 So in 99% of the cases you need to create a monitor and leave as is the rest of the pipeline.
-You can start by copying one of the available monitors and adapting it for your needs.  
+You can start by copying one of the available monitors (in `src/application/monitors/`) and adapting it for your needs. Place your monitor in the same directory.  
 
 Below an example of monitor component with comments in the code.
 
 ```typescript
 import Monitor from "./monitor";
 import type {MonitorParams} from "./monitor";
-import type Input from "../inputs/input";
-import type {Alert, Announcement, Env, Message} from "../types";
+import type {Input} from "../ports/input";
+import type {Env} from "../environment";
+import type {Message} from "../message";
+import type {Alert} from "../../domain/alerting/alert";
+import type {Announcement} from "../../domain/bgp/messages";
 
 export default class myMonitor extends Monitor<Announcement> { // It MUST extend Monitor, Announcement is the type of messages accepted by the filter method
 

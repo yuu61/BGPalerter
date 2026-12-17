@@ -31,7 +31,7 @@
  */
 
 import {expect} from "chai";
-import Config from "../../src/config/config";
+import Config from "../../src/infrastructure/config/config";
 import Worker from "../../src/worker";
 
 const volume = "volumetests/";

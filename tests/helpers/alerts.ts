@@ -33,8 +33,8 @@
 import {setTimeout as sleep} from "node:timers/promises";
 import {expect} from "chai";
 import eventually from "./eventually";
-import type PubSub from "../../src/utils/pubSub";
-import type {AlertGroup} from "../../src/types";
+import type PubSub from "../../src/application/pubSub";
+import type {AlertGroup} from "../../src/domain/alerting/alert";
 
 const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 

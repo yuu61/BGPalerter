@@ -118,8 +118,153 @@
                 }
             }
         },
+        // The layers, see docs/develop.md. The imports of types are checked too, while require() is not
         {
-            "includes": ["src/reports/**"],
+            "includes": ["src/domain/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": [
+                                            "**",
+                                            "!./*",
+                                            "!../{alerting,bgp,detection,monitoring,rpki,shared}/*",
+                                            "!ip-sub",
+                                            "!rpki-validator"
+                                        ],
+                                        "message": "The domain depends only on itself, without I/O"
+                                    },
+                                    {
+                                        "group": ["rpki-validator"],
+                                        "importNamePattern": "default",
+                                        "message": "The validator does I/O, use only the types"
+                                    }
+                                ]
+                            }
+                        },
+                        "noRestrictedGlobals": {
+                            "level": "error",
+                            "options": {
+                                "deniedGlobals": {
+                                    "Date": "Receive the current time as a parameter",
+                                    "console": "The domain has no logs",
+                                    "fetch": "The domain has no I/O",
+                                    "process": "The domain has no I/O",
+                                    "setInterval": "The domain has no timers",
+                                    "setTimeout": "The domain has no timers"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/application/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": [
+                                            "**",
+                                            "!./**",
+                                            "!../**",
+                                            "**/infrastructure/**",
+                                            "**/presentation/**",
+                                            "**/reports/**",
+                                            "**/env",
+                                            "**/types",
+                                            "**/worker",
+                                            "**/package.json",
+                                            "!batch-promises",
+                                            "!deepmerge",
+                                            "!ip-sub",
+                                            "!md5",
+                                            "!moment",
+                                            "!redaxios",
+                                            "!rpki-validator"
+                                        ],
+                                        "message": "The application depends only on the domain, on its ports, and on libraries without I/O"
+                                    },
+                                    {
+                                        "group": ["rpki-validator"],
+                                        "importNamePattern": "default",
+                                        "message": "The validator does I/O, use a port"
+                                    },
+                                    {
+                                        "group": ["redaxios"],
+                                        "importNamePattern": "Options|Response",
+                                        "invertImportNamePattern": true,
+                                        "message": "Use the HTTP client in Env"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/infrastructure/**", "src/reports/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": ["**/env", "**/types", "**/worker"],
+                                        "message": "The composition root depends on the infrastructure, not the opposite"
+                                    },
+                                    {
+                                        "group": ["**/presentation/**"],
+                                        "message": "Use a port, and pass the implementation in src/env.ts"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/presentation/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": [
+                                            "**/infrastructure/**",
+                                            "**/reports/**",
+                                            "**/env",
+                                            "**/types",
+                                            "**/worker",
+                                            "**/package.json"
+                                        ],
+                                        "message": "The presentation depends only on the application and on the domain. The rest is passed by index.ts or src/env.ts"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/infrastructure/reports/**", "src/reports/**"],
             "linter": {
                 "rules": {
                     "security": {

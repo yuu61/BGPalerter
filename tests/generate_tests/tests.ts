@@ -34,8 +34,9 @@ import {expect} from "chai";
 import fs from "node:fs";
 import yaml from "js-yaml";
 import "../helpers/cacheDownloads";
-import generatePrefixes from "../../src/generatePrefixesList";
-import type {GeneratePrefixesParameters, PrefixList} from "../../src/types";
+import generatePrefixes from "../../src/infrastructure/prefixListGenerator/generatePrefixesList";
+import type {GeneratePrefixesParameters} from "../../src/application/prefixListGenerator";
+import type {PrefixList} from "../../src/domain/monitoring/prefixList";
 
 const asyncTimeout = 120000;
 
