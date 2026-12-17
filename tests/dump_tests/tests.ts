@@ -30,32 +30,46 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const {expect} = chai;
-const volume = "volumetests/";
+import {expect} from "chai";
+import fs from "node:fs";
+import {collectAlerts, waitForAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
 
+const volume = "volumetests/";
+const asyncTimeout = 120000;
 globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-globalThis.EXTERNAL_DELAY_TEST = 200;
 globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
 // Prepare test environment
-if (!fs.existsSync(volume)) {
-    fs.mkdirSync(volume, {recursive: true});
-}
-fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
-fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
-fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
+fs.rmSync(volume, {recursive: true, force: true});
+fs.mkdirSync(volume, {recursive: true});
+fs.copyFileSync("tests/dump_tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/dump_tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
 
-const worker = require("../index");
+describe("Alerting", () => {
+    it("RIS dump test", async () => {
+        const worker: Worker = require("../../index");
+        const {pubSub} = worker;
 
-// The check is done 20 seconds after the boot. Subscribe now and verify it in the last test file, so that the other tests run in the meantime.
-const softwareUpdate = new Promise(resolve => {
-    worker.pubSub.subscribe("software-update", (_message, type) => resolve(type));
-});
+        const expectedData = {
+            "3333-193.0.20.0/23": {
+                id: "3333-193.0.20.0/23",
+                truncated: false,
+                origin: "basic-hijack-detection",
+                affected: 1234,
+                message: "The prefix 193.0.20.0/23 (No description provided) is announced by AS3333 instead of AS1234",
+                data: [
+                    {
+                        affected: 1234
+                    }
+                ]
+            }
+        };
 
-describe("Software updates check", () => {
-    it("new version detected", async () => {
-        expect(await softwareUpdate).to.equal("software-update");
-    }).timeout(40000);
+        const alerts = collectAlerts(pubSub, "hijack");
+
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
+    }).timeout(asyncTimeout);
 });

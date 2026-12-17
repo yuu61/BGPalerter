@@ -21,7 +21,7 @@ To start development see how to install the source [here](installation.md#runnin
 
 ## TypeScript notes
 
-The source code is written in TypeScript, the tests are in JavaScript. Babel removes the types and generates the JavaScript code, while `tsc` is used only to check the types.
+The source code and the tests are written in TypeScript. Babel removes the types and generates the JavaScript code, while `tsc` is used only to check the types.
 
 * Use `declare` for class fields without an initial value (e.g., `declare count: number;`). Without it, the field of a subclass overwrites with `undefined` the value set by the constructor of the superclass.
 * `tsc` doesn't check if the fields with `declare` are initialized. If the constructor doesn't set a field, declare it as optional (e.g., `declare timer?: NodeJS.Timeout;`).
@@ -31,6 +31,12 @@ The source code is written in TypeScript, the tests are in JavaScript. Babel rem
 * An optional property cannot be explicitly set to `undefined` (`exactOptionalPropertyTypes`). If it can be, add `| undefined` to its type, but first check that the `undefined` doesn't overwrite a default value (e.g., with `Object.assign`).
 * Two checks are not enabled on purpose: `noUnusedParameters`, since many parameters document the signature to implement, and `erasableSyntaxOnly`, since it doesn't allow `export =`.
 * The types shared by connectors, monitors, and reports are in `src/types.ts`. The declarations of the dependencies without types are in `types/`.
+
+In the tests:
+
+* Load `index` and `src/env` with `require`, after setting the `EXTERNAL_*` variables and preparing the files (e.g., `const worker: Worker = require("../index");`). They read the configuration while they are loaded, and an `import` is always executed before the rest of the file. The other modules can be imported.
+* If a test needs a value that the types don't allow (e.g., a mistake in `prefixes.yml`), convert the type of the value and not the value itself. For example, `path as PathRule`.
+* The globals of mocha are declared only in `tests/tsconfig.json`, so that the sources cannot use them.
 
 ## Biome notes
 

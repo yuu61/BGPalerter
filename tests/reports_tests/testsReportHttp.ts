@@ -30,19 +30,18 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const express = require("express");
-const eventually = require("../helpers/eventually");
+import {expect} from "chai";
+import express from "express";
+import eventually from "../helpers/eventually";
+import type Worker from "../../src/worker";
+
 const asyncTimeout = 120000;
-chai.use(chaiSubset);
-const {expect} = chai;
 
 globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
 globalThis.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
 
 describe("Reports 2", () => {
-    const worker = require("../../index");
+    const worker: Worker = require("../../index");
     const {pubSub} = worker;
 
     it("reportHTTP", async () => {
@@ -52,7 +51,7 @@ describe("Reports 2", () => {
             "A new prefix 165.254.255.0/25 is announced by AS15562, and AS4. It should be instead 165.254.255.0/24 (description 2) announced by AS15562. Top 1 most used AS paths: [2,3,[15562,4]].",
             "A new prefix 2a00:5884:ffff::/48 is announced by AS208585. It should be instead 2a00:5884::/32 (alarig fix test) announced by AS204092, and AS45. Top 1 most used AS paths: [2,3,208585]."
         ];
-        const received = [];
+        const received: string[] = [];
 
         const server = express();
         server.use(express.json());
@@ -60,7 +59,7 @@ describe("Reports 2", () => {
             received.push(req.body.text);
             res.status(200).end();
         });
-        await new Promise((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
             server.listen(8090, error => (error ? reject(error) : resolve()));
         });
         pubSub.publish("test-type", "hijack");

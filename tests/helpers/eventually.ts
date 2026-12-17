@@ -30,45 +30,26 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const chaiSubset = require("chai-subset");
-chai.use(chaiSubset);
-const {expect} = chai;
-const volume = "volumetests/";
-const asyncTimeout = 20000;
-const eventually = require("./helpers/eventually");
+import {setTimeout as sleep} from "node:timers/promises";
 
-// Prepare test environment
-if (!fs.existsSync(volume)) {
-    fs.mkdirSync(volume, {recursive: true});
-}
-fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
-fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
-fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
+/**
+ * Repeats a check until it doesn't throw. Use it instead of waiting for a fixed time.
+ */
+export default <T>(check: () => T | Promise<T>, timeout = 18000): Promise<T> => {
+    const deadline = Date.now() + timeout;
 
-globalThis.EXTERNAL_DELAY_TEST = 200;
-globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
+    const attempt = async (): Promise<T> => {
+        try {
+            return await check();
+        } catch (error) {
+            if (Date.now() >= deadline) {
+                throw error;
+            }
+        }
+        await sleep(100);
 
-const worker = require("../index");
+        return attempt();
+    };
 
-describe("External groups file", () => {
-    it("load groups", () => {
-        const {config} = worker;
-        expect(config.groupsFile).to.equal("groups.test.yml");
-        expect(config.reports[0].params.userGroups).to.containSubset({
-            test: ["filename"]
-        });
-    }).timeout(asyncTimeout);
-
-    it("watch groups", () => {
-        fs.copyFileSync("tests/groups.test.after.yml", "volumetests/groups.test.yml");
-
-        return eventually(() => {
-            const {config} = worker;
-            expect(config.reports[0].params.userGroups).to.containSubset({
-                test: ["filename-after"]
-            });
-        });
-    }).timeout(asyncTimeout);
-});
+    return attempt();
+};

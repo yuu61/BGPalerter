@@ -161,6 +161,17 @@
                     }
                 }
             }
+        },
+        {
+            "includes": ["tests/helpers/**"],
+            "linter": {
+                "rules": {
+                    "suspicious": {
+                        // The helpers are called by the tests, but the rule checks only the file containing the assertion
+                        "noMisplacedAssertion": "off"
+                    }
+                }
+            }
         }
     ]
 }

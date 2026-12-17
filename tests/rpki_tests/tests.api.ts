@@ -30,48 +30,46 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const fs = require("node:fs");
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import {collectAlerts, waitForAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
+
 const asyncTimeout = 200000;
-chai.use(chaiSubset);
 
-globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
-globalThis.EXTERNAL_DELAY_TEST = 200;
+const cacheFile = ".cache/seen-rpki-valid-announcements.json";
+if (fs.existsSync(cacheFile)) {
+    fs.unlinkSync(cacheFile);
+}
 
-fs.copyFileSync("tests/rpki_tests/vrp.wrong.json", "tests/rpki_tests/vrp.json");
-
-const worker = require("../../index");
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.api.yml";
+const worker: Worker = require("../../index");
 const {pubSub} = worker;
-const {rpki} = require("../../src/env");
-const eventually = require("../helpers/eventually");
-const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
 
-describe("RPKI monitoring external", () => {
-    it("external connector", async () => {
+describe("RPKI monitoring api", () => {
+    it("api connector", async () => {
         const expectedData = {
-            "a82_112_100_0_24-2914-false": {
-                id: "a82_112_100_0_24-2914-false",
-                origin: "roa-monitor",
-                affected: "82.112.100.0/24",
+            "a103_21_244_0_24-13335-false": {
+                id: "a103_21_244_0_24-13335-false",
+                origin: "rpki-monitor",
+                affected: "103.21.244.0/24",
                 message:
-                    "The route 82.112.100.0/24 announced by AS2914 is not RPKI valid. Valid ROAs: 82.112.100.0/24|AS1234|maxLength:24"
+                    "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
+            },
+
+            "a8_8_8_8_22-2914-null": {
+                id: "a8_8_8_8_22-2914-null",
+                origin: "rpki-monitor",
+                affected: "8.8.8.8/22",
+                message: "The route 8.8.8.8/22 announced by AS2914 is not covered by a ROA"
             }
         };
 
-        //Test rpki watch file reloading
-        fs.copyFileSync("tests/rpki_tests/vrp.correct.json", "tests/rpki_tests/vrp.json");
-
-        const correctVrps = JSON.parse(fs.readFileSync("tests/rpki_tests/vrp.correct.json", "utf8"));
-        await eventually(() => expect(rpki.getVRPs().length).to.equal(correctVrps.length)); // Wait that the watcher realizes the file changed
-
-        const alerts = collectAlerts(pubSub, "roa");
+        const alerts = collectAlerts(pubSub, "rpki");
         pubSub.publish("test-type", "rpki");
 
         const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
         expect(received).to.have.keys(Object.keys(expectedData));
         expect(received).to.containSubset(expectedData);
-        fs.unlinkSync("tests/rpki_tests/vrp.json");
     }).timeout(asyncTimeout);
 });

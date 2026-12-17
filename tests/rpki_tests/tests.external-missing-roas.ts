@@ -30,47 +30,34 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const chaiSubset = require("chai-subset");
-const {expect} = chai;
-const asyncTimeout = 200000;
-chai.use(chaiSubset);
+import {expect} from "chai";
+import fs from "node:fs";
+import eventually from "../helpers/eventually";
+import {collectAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
 
-const cacheFile = ".cache/seen-rpki-valid-announcements.json";
-if (fs.existsSync(cacheFile)) {
-    fs.unlinkSync(cacheFile);
-}
+const asyncTimeout = 120000;
 
-globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.default.yml";
-const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
-const worker = require("../../index");
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
+fs.copyFileSync("tests/rpki_tests/vrp.missing.json", "tests/rpki_tests/vrp.json");
+
+const worker: Worker = require("../../index");
 const {pubSub} = worker;
 
-describe("RPKI monitoring default", () => {
-    it("default connector", async () => {
-        const expectedData = {
-            "a103_21_244_0_24-13335-false": {
-                id: "a103_21_244_0_24-13335-false",
-                origin: "rpki-monitor",
-                affected: "103.21.244.0/24",
-                message:
-                    "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
-            },
+pubSub.publish("test-type", "rpki");
 
-            "a8_8_8_8_22-2914-null": {
-                id: "a8_8_8_8_22-2914-null",
-                origin: "rpki-monitor",
-                affected: "8.8.8.8/22",
-                message: "The route 8.8.8.8/22 announced by AS2914 is not covered by a ROA"
-            }
-        };
+describe("RPKI monitoring external", () => {
+    it("missing roas", async () => {
+        const alerts = collectAlerts(pubSub, "roa");
 
-        const alerts = collectAlerts(pubSub, "rpki");
-        pubSub.publish("test-type", "rpki");
-
-        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
-        expect(received).to.have.keys(Object.keys(expectedData));
-        expect(received).to.containSubset(expectedData);
+        await eventually(() => {
+            const alert = alerts.find(i => i.id === "a82_112_100_0_24-2914-null"); // There are also other alerts
+            expect(alert).to.containSubset({
+                origin: "roa-monitor",
+                affected: "82.112.100.0/24",
+                message: "The route 82.112.100.0/24 announced by AS2914 is no longer covered by a ROA"
+            });
+            expect(alert).to.contain.keys(["latest", "earliest"]);
+        }, asyncTimeout - 10000);
     }).timeout(asyncTimeout);
 });

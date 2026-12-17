@@ -30,24 +30,43 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const {spawn} = require("node:child_process");
+import {expect} from "chai";
+import Syslogd from "syslogd";
+import os from "node:os";
+import eventually from "../helpers/eventually";
+import type {SyslogMessage} from "syslogd";
+import type Worker from "../../src/worker";
 
-/**
- * Runs each test file in its own mocha process. Don't use "mocha --parallel" instead: if a worker crashes, it exits with 0.
- */
-const run = file =>
-    new Promise(resolve => {
-        const mocha = spawn("./node_modules/.bin/mocha", ["--exit", "--require", "./babel-register.js", file]);
-        const output = [];
+const asyncTimeout = 20000;
 
-        mocha.stdout.on("data", data => output.push(data));
-        mocha.stderr.on("data", data => output.push(data));
-        mocha.on("close", code => {
-            console.log(`${file}\n${Buffer.concat(output)}`);
-            resolve(code === 0);
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
+
+describe("Reports 1", () => {
+    const worker: Worker = require("../../index");
+    const {pubSub} = worker;
+
+    it("syslog", async () => {
+        const expectedData = [
+            "The prefix 165.254.225.0/24 (description 1) has been withdrawn.",
+            "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn.",
+            "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn."
+        ];
+        const received: SyslogMessage[] = [];
+
+        await new Promise<void>((resolve, reject) => {
+            Syslogd(info => received.push(info)).listen(1516, error => (error ? reject(error) : resolve()));
         });
-    });
+        pubSub.publish("test-type", "visibility");
 
-Promise.all(process.argv.slice(2).map(run)).then(results =>
-    process.exit(results.length > 0 && results.every(passed => passed) ? 0 : 1)
-);
+        await eventually(() => {
+            const missing = expectedData.filter(i => !received.some(({msg}) => msg.startsWith(i)));
+            expect(missing).to.deep.equal([]);
+        });
+
+        for (const {hostname, address} of received) {
+            expect(hostname).to.equals(os.hostname());
+            expect(address).to.equals("127.0.0.1");
+        }
+    }).timeout(asyncTimeout);
+});

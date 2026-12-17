@@ -30,26 +30,32 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const {setTimeout: sleep} = require("node:timers/promises");
+const originalFetch = globalThis.fetch;
+const downloads: Record<string, Promise<{ok: boolean; status: number; body: ArrayBuffer}>> = {};
 
 /**
- * Repeats a check until it doesn't throw. Use it instead of waiting for a fixed time.
+ * Downloads each URL only once. The tests generating a prefix list need always the same data, including a VRP list of more than 100 MB.
  */
-module.exports = (check, timeout = 18000) => {
-    const deadline = Date.now() + timeout;
+globalThis.fetch = async (resource, options) => {
+    const url = String(resource);
+    downloads[url] ??= originalFetch(resource, options).then(async response => ({
+        ok: response.ok,
+        status: response.status,
+        body: await response.arrayBuffer()
+    }));
 
-    const attempt = async () => {
-        try {
-            return await check();
-        } catch (error) {
-            if (Date.now() >= deadline) {
-                throw error;
-            }
+    try {
+        const {ok, status, body} = await downloads[url];
+
+        if (!ok) {
+            delete downloads[url];
         }
-        await sleep(100);
 
-        return attempt();
-    };
-
-    return attempt();
+        return new Response(body, {status});
+    } catch (error) {
+        delete downloads[url]; // Allow retries
+        throw error;
+    }
 };
+
+export {};

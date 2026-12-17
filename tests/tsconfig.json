@@ -1,0 +1,8 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        // The globals of mocha (e.g., "describe") are available only here, and not in the sources
+        "types": ["node", "mocha"]
+    },
+    "include": [".", "../types"]
+}

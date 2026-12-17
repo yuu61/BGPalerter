@@ -30,37 +30,33 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const {setTimeout: sleep} = require("node:timers/promises");
-const {expect} = require("chai");
-const eventually = require("./eventually");
+import {expect} from "chai";
+import fs from "node:fs";
+import type Worker from "../src/worker";
 
-const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
+const volume = "volumetests/";
 
-/**
- * Returns a list which is filled with the alerts published on the channel.
- */
-const collectAlerts = (pubSub, channel) => {
-    const alerts = [];
-    pubSub.subscribe(channel, alert => alerts.push(JSON.parse(JSON.stringify(alert))));
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
-    return alerts;
-};
+// Prepare test environment
+if (!fs.existsSync(volume)) {
+    fs.mkdirSync(volume, {recursive: true});
+}
+fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
 
-/**
- * Waits for the alerts with the expected IDs, and returns all the received ones by ID.
- */
-const waitForAlerts = async (alerts, expectedIds, timeout) => {
-    await eventually(() => expect(alerts.map(i => i.id)).to.include.members(expectedIds), timeout);
-    await sleep(unexpectedAlertsWait);
+const worker: Worker = require("../index");
 
-    const received = Object.fromEntries(alerts.map(alert => [alert.id, alert]));
-    expect(alerts.length, "some alerts are sent more than once").to.equal(Object.keys(received).length);
+// The check is done 20 seconds after the boot. Subscribe now and verify it in the last test file, so that the other tests run in the meantime.
+const softwareUpdate = new Promise(resolve => {
+    worker.pubSub.subscribe("software-update", (_message, type) => resolve(type));
+});
 
-    for (const alert of alerts) {
-        expect(alert).to.contain.keys(["latest", "earliest"]);
-    }
-
-    return received;
-};
-
-module.exports = {collectAlerts, waitForAlerts};
+describe("Software updates check", () => {
+    it("new version detected", async () => {
+        expect(await softwareUpdate).to.equal("software-update");
+    }).timeout(40000);
+});

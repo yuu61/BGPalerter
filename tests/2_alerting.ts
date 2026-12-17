@@ -30,23 +30,23 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const chaiSubset = require("chai-subset");
-const {setTimeout: sleep} = require("node:timers/promises");
-chai.use(chaiSubset);
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import {setTimeout as sleep} from "node:timers/promises";
+import axios from "redaxios";
+import eventually from "./helpers/eventually";
+import {collectAlerts, waitForAlerts} from "./helpers/alerts";
+import type Worker from "../src/worker";
+import type {AlertGroup} from "../src/types";
+
 const volume = "volumetests/";
 const cacheCloneDirectory = "tests/.cache_clone/";
 const asyncTimeout = 120000;
 globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
 globalThis.EXTERNAL_DELAY_TEST = 200;
 globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
-const axios = require("redaxios");
-const eventually = require("./helpers/eventually");
-const {collectAlerts, waitForAlerts} = require("./helpers/alerts");
 
-const worker = require("../index");
+const worker: Worker = require("../index");
 const {pubSub} = worker;
 
 describe("Alerting", () => {
@@ -430,27 +430,27 @@ describe("Alerting", () => {
         const alerts = collectAlerts(pubSub, "visibility");
         pubSub.publish("test-type", "fade-off");
 
-        await sleep(worker.config.fadeOffSeconds * 2 * 1000); // The last message is sent after the fade-off period, see connectorTest
+        await sleep((worker.config.fadeOffSeconds as number) * 2 * 1000); // The last message is sent after the fade-off period, see connectorTest
         expect(alerts).to.deep.equal([]);
     }).timeout(asyncTimeout);
 
     it("pull API alerting", async () => {
         await eventually(async () => {
             // This is the software update alert
-            const response = await axios({
+            const response = await axios<{data: AlertGroup[]}>({
                 url: "http://localhost:8011/alerts/8e402e65f393ba4812df5da0db7605e9",
                 responseType: "json",
                 method: "GET"
             });
 
-            expect(response.data.data[0].hash).to.equal("8e402e65f393ba4812df5da0db7605e9");
+            expect(response.data.data[0]?.hash).to.equal("8e402e65f393ba4812df5da0db7605e9");
         });
     }).timeout(asyncTimeout);
 });
 
 describe("Status storage", () => {
     it("alerts stored", async () => {
-        const verifyStatus = file =>
+        const verifyStatus = (file: string) =>
             eventually(() => {
                 // The status is stored some time after the last alert of each monitor
                 const fileOriginal = `${volume}.cache/${file}`;
