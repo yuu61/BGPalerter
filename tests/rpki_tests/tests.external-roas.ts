@@ -30,22 +30,22 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const fs = require("node:fs");
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import {collectAlerts, waitForAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
+
 const asyncTimeout = 100000;
-chai.use(chaiSubset);
+const roaCheckDelay = 2000;
 
 globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external-roas.yml";
-globalThis.EXTERNAL_ROA_EXPIRATION_TEST = 2000;
+globalThis.EXTERNAL_ROA_EXPIRATION_TEST = roaCheckDelay;
 globalThis.EXTERNAL_DELAY_TEST = 200;
 
 // ROAs before
 fs.copyFileSync("tests/rpki_tests/roas.before.json", "tests/rpki_tests/roas.json");
 
-const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
-const worker = require("../../index");
+const worker: Worker = require("../../index");
 const {pubSub} = worker;
 
 describe("RPKI monitoring external", () => {
@@ -115,7 +115,7 @@ describe("RPKI monitoring external", () => {
         setTimeout(() => {
             // ROAs after
             fs.copyFileSync("tests/rpki_tests/roas.after.json", "tests/rpki_tests/roas.json");
-        }, globalThis.EXTERNAL_ROA_EXPIRATION_TEST + 500); // After the first check and, considering the delay of the file watcher, before the second one
+        }, roaCheckDelay + 500); // After the first check and, considering the delay of the file watcher, before the second one
 
         const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
         expect(received).to.have.keys(Object.keys(expectedData));

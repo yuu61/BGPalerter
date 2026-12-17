@@ -30,24 +30,66 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const dgram = require("node:dgram");
-const fs = require("node:fs");
-const http = require("node:http");
-const {setTimeout: sleep} = require("node:timers/promises");
-const batchPromises = require("batch-promises");
-const {WebSocketServer} = require("ws");
-const eventually = require("./helpers/eventually");
-const {expect} = chai;
+import {expect} from "chai";
+import dgram from "node:dgram";
+import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import {setTimeout as sleep} from "node:timers/promises";
+import batchPromises from "batch-promises";
+import RpkiValidator from "rpki-validator";
+import {WebSocketServer} from "ws";
+import Consumer from "../src/consumer";
+import ConnectorRIS from "../src/connectors/connectorRIS";
+import InputYml from "../src/inputs/inputYml";
+import {AS, Path} from "../src/model";
+import Monitor from "../src/monitors/monitor";
+import MonitorHijack from "../src/monitors/monitorHijack";
+import MonitorRPKI from "../src/monitors/monitorRPKI";
+import MonitorVisibility from "../src/monitors/monitorVisibility";
+import Report from "../src/reports/report";
+import ReportAlerta from "../src/reports/reportAlerta";
+import ReportEmail from "../src/reports/reportEmail";
+import ReportSyslog from "../src/reports/reportSyslog";
+import ReportWebex from "../src/reports/reportWebex";
+import PubSub from "../src/utils/pubSub";
+import RestApi from "../src/utils/restApi";
+import RpkiUtils from "../src/utils/rpkiUtils";
+import WebSocket from "../src/utils/WebSocket";
+import eventually from "./helpers/eventually";
+import type {AddressInfo} from "node:net";
+import type Input from "../src/inputs/input";
+import type Storage from "../src/utils/storage";
+import type {RpkiResult, RpkiStatus} from "../src/utils/rpkiUtils";
+import type {
+    AlertGroup,
+    Announcement,
+    ConnectorConstructor,
+    Env,
+    LoadedConfig,
+    LoadedMonitor,
+    LoadedReport,
+    Message,
+    MonitoredPrefix,
+    PathRule,
+    PrefixList,
+    RestConfig,
+    RpkiConfig
+} from "../src/types";
+
 const volume = "volumetests/failures/";
 const asyncTimeout = 20000;
+const storeDelay = 200;
 
-globalThis.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_DELAY_TEST = storeDelay;
 
-const PubSub = require("../src/utils/pubSub").default;
+interface TestEnv extends Env {
+    errors: unknown[];
+}
 
-const getEnv = config => {
-    const errors = [];
+// Only what is needed by the tested components
+const getEnv = (config?: Partial<LoadedConfig>) => {
+    const errors: unknown[] = [];
 
     return {
         errors,
@@ -62,19 +104,23 @@ const getEnv = config => {
         logger: {
             log: ({level, message}) => {
                 if (level === "error") {
-                    errors.push(message.message || message);
+                    errors.push((message as Error).message || message);
                 }
             }
         },
         pubSub: new PubSub(),
         clientId: "test",
         version: "0.0.1"
-    };
+    } as TestEnv;
 };
+
+// Only the methods used by the tested components
+const mock = <T>(methods: Partial<T>) => methods as T;
+
+const getAddressInfo = (server: net.Server | undefined) => server?.address() as AddressInfo;
 
 describe("Failures", () => {
     it("the WebSocket server doesn't complete the handshake", async () => {
-        const WebSocket = require("../src/utils/WebSocket").default;
         const webSocketServer = new WebSocketServer({noServer: true});
         const server = http.createServer();
         let attempts = 0;
@@ -86,14 +132,14 @@ describe("Failures", () => {
                 webSocketServer.handleUpgrade(request, socket, head, accepted => accepted.resume());
             }
         });
-        await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+        await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 
-        const client = new WebSocket(`ws://127.0.0.1:${server.address().port}/`, {});
-        const errors = [];
+        const client = new WebSocket(`ws://127.0.0.1:${getAddressInfo(server).port}/`, {});
+        const errors: unknown[] = [];
         client.connectionDelay = 10;
         client.reconnectSeconds = 100;
         client.openConnectionTimeoutSeconds = 500;
-        client.on("error", error => errors.push(error.message));
+        client.on("error", (error: {message: unknown}) => errors.push(error.message));
 
         const opened = new Promise(resolve => client.on("open", resolve));
         client.connect();
@@ -107,7 +153,6 @@ describe("Failures", () => {
     }).timeout(asyncTimeout);
 
     it("the WebSocket server closes the connections", async () => {
-        const WebSocket = require("../src/utils/WebSocket").default;
         const webSocketServer = new WebSocketServer({noServer: true});
         const server = http.createServer();
         let attempts = 0;
@@ -130,10 +175,10 @@ describe("Failures", () => {
                 });
             }
         });
-        await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+        await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
 
-        const client = new WebSocket(`ws://127.0.0.1:${server.address().port}/`, {});
-        const events = [];
+        const client = new WebSocket(`ws://127.0.0.1:${getAddressInfo(server).port}/`, {});
+        const events: string[] = [];
         client.connectionDelay = 10;
         client.reconnectSeconds = 100;
         for (const event of ["open", "close"]) {
@@ -158,18 +203,20 @@ describe("Failures", () => {
     }).timeout(asyncTimeout);
 
     it("RIS provides more than one next hop", () => {
-        const ConnectorRIS = require("../src/connectors/connectorRIS").default;
-        const getNextHops = nextHop =>
-            ConnectorRIS.transform({
+        const getNextHops = (nextHop: unknown) => {
+            const messages = ConnectorRIS.transform({
                 type: "ris_message",
                 data: {
                     timestamp: 1,
                     peer: "2001:db8::2",
                     peer_asn: "64496",
                     path: [64496, 64497],
-                    announcements: [{next_hop: nextHop, prefixes: ["2001:db8:1::/48"]}]
+                    announcements: [{next_hop: nextHop as string, prefixes: ["2001:db8:1::/48"]}]
                 }
-            }).map(i => i.nextHop);
+            }) as Announcement[];
+
+            return messages.map(i => i.nextHop);
+        };
 
         expect(getNextHops("192.0.2.1")).to.deep.equal(["192.0.2.1"]);
         expect(getNextHops("2001:db8::1")).to.deep.equal(["2001:db8::1"]);
@@ -181,9 +228,7 @@ describe("Failures", () => {
     });
 
     it("the prefix list is not valid after a change", async () => {
-        const InputYml = require("../src/inputs/inputYml").default;
-
-        const writeList = (file, prefixes, asns) => {
+        const writeList = (file: string, prefixes: [string, number | string][], asns: number[]) => {
             const rules = prefixes.map(
                 ([prefix, asn]) => `${prefix}:\n  description: test\n  asn: ${asn}\n  ignoreMorespecifics: false\n`
             );
@@ -219,7 +264,7 @@ describe("Failures", () => {
         await eventually(() => expect(changes).to.equal(1));
         expect(getState()).to.deep.equal(initialState);
 
-        const wrongLists = [
+        const wrongLists: {prefixes: [string, number | string][]; asns: number[]; error: string}[] = [
             {prefixes: [["192.0.2.0/24", "abc"]], asns: [64496], error: "Not valid AS number"},
             {
                 prefixes: [["192.0.2.0/24", 64498]],
@@ -276,8 +321,7 @@ describe("Failures", () => {
     }).timeout(asyncTimeout);
 
     it("a neighbor is not written as a list", async () => {
-        const InputYml = require("../src/inputs/inputYml").default;
-        const getNeighbors = value => {
+        const getNeighbors = (value: string) => {
             const input = new InputYml(getEnv({volume, monitoredPrefixesFiles: ["neighbors.yml"]}));
             fs.writeFileSync(
                 `${volume}neighbors.yml`,
@@ -301,7 +345,10 @@ describe("Failures", () => {
 
         const input = new InputYml(getEnv({volume, monitoredPrefixesFiles: ["neighbors.yml"]}));
         for (const upstreams of [true, false, {a: 1}, ["x"]]) {
-            expect(() => input.validate({options: {monitorASns: {64496: {group: "default", upstreams}}}})).to.throw(
+            const prefixList = {
+                options: {monitorASns: {64496: {group: "default", upstreams}}}
+            } as unknown as PrefixList;
+            expect(() => input.validate(prefixList)).to.throw(
                 "One of the upstream ASes provided for AS64496 is not valid"
             );
         }
@@ -310,12 +357,18 @@ describe("Failures", () => {
     });
 
     it("the path rules are not valid", () => {
-        const InputYml = require("../src/inputs/inputYml").default;
-        const validate = path => {
+        const validate = (path: unknown) => {
             const env = getEnv({volume, monitoredPrefixesFiles: ["path.yml"]});
             const input = new InputYml(env);
             input.loadPrefixes = () => Promise.resolve(); // Only the validation is needed
-            input.validate({"192.0.2.0/24": {description: "test", asn: 64496, ignoreMorespecifics: false, path}});
+            input.validate({
+                "192.0.2.0/24": {
+                    description: "test",
+                    asn: 64496,
+                    ignoreMorespecifics: false,
+                    path: path as PathRule
+                }
+            });
 
             return env.errors;
         };
@@ -334,31 +387,30 @@ describe("Failures", () => {
         }
     });
 
-    for (const [file, error] of [
-        [
-            "reportEmail",
-            "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
-        ],
-        ["reportWebex", "Webex is not enabled: no default group defined"],
-        ["reportAlerta", "Alerta is not enabled: no default group defined"]
+    for (const {name, report, error} of [
+        {
+            name: "reportEmail",
+            report: ReportEmail,
+            error: "In notifiedEmails, for reportEmail, a group named 'default' is required for communications to the admin."
+        },
+        {name: "reportWebex", report: ReportWebex, error: "Webex is not enabled: no default group defined"},
+        {name: "reportAlerta", report: ReportAlerta, error: "Alerta is not enabled: no default group defined"}
     ]) {
-        it(`${file} has no contacts`, () => {
-            const Consumer = require("../src/consumer").default;
-            const Report = require("../src/reports/report").default;
-            const received = [];
+        it(`${name} has no contacts`, () => {
+            const received: string[] = [];
 
             class NextReport extends Report {
-                report = (_channel, content) => received.push(content.message);
+                override report = (_channel: string, content: AlertGroup) => received.push(content.message);
             }
 
             const channels = ["hijack"];
             const env = getEnv({
                 reports: [
-                    {class: require(`../src/reports/${file}`).default, channels, params: {}},
+                    {class: report, channels, params: {}},
                     {class: NextReport, channels, params: {}}
-                ]
+                ] as LoadedReport[]
             });
-            const consumer = new Consumer(env, {});
+            const consumer = new Consumer(env, mock<Input>({}));
 
             expect(env.errors).to.deep.equal([error]);
             expect(consumer.reports.map(i => i.enabled)).to.deep.equal([false, true]);
@@ -369,16 +421,12 @@ describe("Failures", () => {
     }
 
     it("a monitor and a report cannot be created", () => {
-        const Consumer = require("../src/consumer").default;
-        const Monitor = require("../src/monitors/monitor").default;
-        const MonitorVisibility = require("../src/monitors/monitorVisibility").default;
-        const Report = require("../src/reports/report").default;
-        const monitored = [];
-        const received = [];
+        const monitored: unknown[] = [];
+        const received: string[] = [];
 
         class NextMonitor extends Monitor {
-            filter = () => true;
-            monitor = message => Promise.resolve(monitored.push(message));
+            override filter = () => true;
+            override monitor = (message: Message) => Promise.resolve(monitored.push(message));
         }
 
         class WrongReport {
@@ -388,21 +436,21 @@ describe("Failures", () => {
         }
 
         class NextReport extends Report {
-            report = (_channel, content) => received.push(content.message);
+            override report = (_channel: string, content: AlertGroup) => received.push(content.message);
         }
 
         const env = getEnv({
-            connectors: [{name: "tes", class: {transform: message => [message]}}],
+            connectors: [{name: "tes", class: mock<ConnectorConstructor>({transform: message => [message]})}],
             monitors: [
                 {class: MonitorVisibility, name: "wrong", channel: "visibility", params: {threshold: 10}},
                 {class: NextMonitor, name: "next", channel: "hijack", params: {}}
-            ],
+            ] as LoadedMonitor[],
             reports: [
                 {class: WrongReport, channels: ["hijack"], params: {}},
                 {class: NextReport, channels: ["hijack"], params: {}}
-            ]
+            ] as LoadedReport[]
         });
-        const input = {onChange: () => null, getMonitoredPrefixes: () => []};
+        const input = mock<Input>({onChange: () => null, getMonitoredPrefixes: () => []});
         const consumer = new Consumer(env, input);
 
         expect(env.errors).to.deep.equal([
@@ -421,23 +469,20 @@ describe("Failures", () => {
     });
 
     it("the alerts and the RPKI valid announcements are continuous", async () => {
-        const {AS} = require("../src/model");
-        const Monitor = require("../src/monitors/monitor").default;
-        const MonitorRPKI = require("../src/monitors/monitorRPKI").default;
-        const stored = {};
+        const stored: Record<string, string[]> = {};
         const env = getEnv({persistStatus: true, notificationIntervalSeconds: 60});
-        env.storage = {
-            get: () => Promise.resolve({}),
+        env.storage = mock<Storage>({
+            get: <T>() => Promise.resolve({} as T),
             set: (key, value) => {
-                stored[key] = Object.keys(value.sent || value);
+                stored[key] = Object.keys((value as {sent?: object}).sent || (value as object));
                 return Promise.resolve();
             }
-        };
-        env.rpki = {getStatus: () => ({stale: false}), getMetadata: () => ({})};
-        const input = {onChange: () => null};
+        });
+        env.rpki = mock<RpkiUtils>({getStatus: () => ({stale: false}) as RpkiStatus, getMetadata: () => ({})});
+        const input = mock<Input>({onChange: () => null});
 
-        class AnyMonitor extends Monitor {
-            squashAlerts = () => "test";
+        class AnyMonitor extends Monitor<unknown> {
+            override squashAlerts = () => "test";
         }
 
         const monitor = new AnyMonitor("any", "hijack", {}, env, input);
@@ -449,32 +494,34 @@ describe("Failures", () => {
         await batchPromises(1, [...new Array(10).keys()], async i => {
             const prefix = `192.0.2.${i}/32`;
             monitor.publishAlert(`alert-${i}`, 64496, {}, {}, {});
-            monitorRPKI._validate({prefix, origin, valid: true}, {prefix, originAS: origin}, {});
-            await sleep(globalThis.EXTERNAL_DELAY_TEST / 4);
+            monitorRPKI._validate(
+                {prefix, origin, valid: true} as RpkiResult,
+                {prefix, originAS: origin} as Announcement,
+                {}
+            );
+            await sleep(storeDelay / 4);
         });
 
         expect(stored["status-any"]).to.include("alert-0");
         expect(stored["seen-rpki-valid-announcements"]).to.include("a192_0_2_0_32-64496");
 
         // Also the last ones are stored
-        await sleep(globalThis.EXTERNAL_DELAY_TEST * 1.5);
-        expect(stored["status-any"].length).to.equal(10);
-        expect(stored["seen-rpki-valid-announcements"].length).to.equal(10);
+        await sleep(storeDelay * 1.5);
+        expect(stored["status-any"]).to.have.lengthOf(10);
+        expect(stored["seen-rpki-valid-announcements"]).to.have.lengthOf(10);
         expect(env.errors).to.deep.equal([]);
     }).timeout(asyncTimeout);
 
     it("the VRP list is refreshed too often", async () => {
-        const RpkiValidator = require("rpki-validator");
-        const RpkiUtils = require("../src/utils/rpkiUtils").default;
         const url = "http://127.0.0.1:1/";
-        const getMinutes = params => {
+        const getMinutes = (params: RpkiConfig) => {
             const env = getEnv({rpki: params});
             const {refreshVrpListMinutes} = new RpkiUtils(env).params;
 
-            return {minutes: refreshVrpListMinutes, errors: env.errors};
+            return {minutes: refreshVrpListMinutes as number, errors: env.errors};
         };
         // The limits are not exposed by rpki-validator, so here they are compared with its answers
-        const isAccepted = async (connector, minutes) => {
+        const isAccepted = async (connector: string, minutes: number) => {
             const validator = new RpkiValidator({connector, url, defaultRpkiApi: null, axios: () => Promise.reject()});
             const error = await validator.preCache(minutes).catch(reason => reason);
             validator.destroy();
@@ -513,46 +560,43 @@ describe("Failures", () => {
     }).timeout(asyncTimeout);
 
     it("the VRP list cannot be downloaded at boot", async () => {
-        const {AS, Path} = require("../src/model");
-        const MonitorHijack = require("../src/monitors/monitorHijack").default;
-        const MonitorRPKI = require("../src/monitors/monitorRPKI").default;
-        const RpkiUtils = require("../src/utils/rpkiUtils").default;
         const roas = [64496, 64497].map(asn => ({asn, prefix: "192.0.2.0/24", maxLength: 32, ta: "ripe"}));
         const body = JSON.stringify({metadata: {buildtime: new Date().toISOString()}, roas});
         const headers = {"content-type": "application/json"};
-        const received = [];
+        const received: string[] = [];
         const {fetch} = globalThis;
         globalThis.fetch = () => Promise.reject(new Error("no network"));
 
         const env = getEnv({rpki: {vrpProvider: "rpkiclient", refreshVrpListMinutes: 15}});
-        env.storage = {get: () => Promise.resolve({}), set: () => Promise.resolve()};
+        env.storage = mock<Storage>({get: <T>() => Promise.resolve({} as T), set: () => Promise.resolve()});
         env.rpki = new RpkiUtils(env);
         env.rpki._retryDelayMinutes = 0.01;
 
-        const getRule = prefix => ({
-            prefix,
-            asn: new AS(64496),
-            description: "test",
-            group: ["default"],
-            includeMonitors: [],
-            excludeMonitors: []
-        });
-        const input = {
+        const getRule = (prefix: string) =>
+            ({
+                prefix,
+                asn: new AS(64496),
+                description: "test",
+                group: ["default"],
+                includeMonitors: [],
+                excludeMonitors: []
+            }) as Partial<MonitoredPrefix> as MonitoredPrefix;
+        const input = mock<Input>({
             onChange: () => null,
             getMonitoredPrefixes: () => [],
             getMonitoredASns: () => [],
-            getMoreSpecificMatches: prefix => [getRule(prefix)]
-        };
+            getMoreSpecificMatches: (prefix: string) => [getRule(prefix)]
+        });
         const monitors = [
             new MonitorHijack("hijack", "hijack", {thresholdMinPeers: 1}, env, input),
             new MonitorRPKI("rpki", "rpki", {checkUncovered: true, checkDisappearing: true}, env, input)
         ];
         for (const channel of ["hijack", "rpki"]) {
-            env.pubSub.subscribe(channel, ({id}) => received.push(`${channel} ${id}`));
+            env.pubSub.subscribe(channel, ({id}: AlertGroup) => received.push(`${channel} ${id}`));
         }
 
         // Each AS announces the prefix: the owner, another AS with a ROA, and one without it
-        const announce = async prefix => {
+        const announce = async (prefix: string) => {
             received.length = 0;
             for (const asn of [64496, 64497, 64498]) {
                 const originAS = new AS(asn);
@@ -562,7 +606,7 @@ describe("Failures", () => {
                     peer: "198.51.100.1",
                     path: new Path([originAS]),
                     originAS
-                };
+                } as Announcement;
                 for (const monitor of monitors) {
                     monitor.monitor(message);
                 }
@@ -602,8 +646,10 @@ describe("Failures", () => {
 
             // Only the announcement that cannot be validated is affected
             const {validate} = env.rpki.rpki;
-            env.rpki.rpki.validate = (prefix, origin, verbose) =>
-                origin === 64497 ? Promise.reject(new Error("wrong item")) : validate(prefix, origin, verbose);
+            env.rpki.rpki.validate = ((prefix: string, origin: string | number, verbose: true) =>
+                origin === 64497
+                    ? Promise.reject(new Error("wrong item"))
+                    : validate(prefix, origin, verbose)) as typeof validate;
             expect(await announce("192.0.2.4/32")).to.have.members([
                 "hijack 64497-192.0.2.4/32",
                 "hijack 64498-192.0.2.4/32",
@@ -616,22 +662,21 @@ describe("Failures", () => {
     }).timeout(asyncTimeout);
 
     it("the host of the REST API is not specified", async () => {
-        const net = require("node:net");
-        const RestApi = require("../src/utils/restApi").default;
         const {listen} = net.Server.prototype;
-        const servers = [];
-        net.Server.prototype.listen = function (...params) {
+        const servers: net.Server[] = [];
+        const singleton: {_instance?: RestApi | null | undefined} = RestApi;
+        const {_instance: instance} = singleton;
+        net.Server.prototype.listen = function (this: net.Server, ...params: unknown[]) {
             servers.push(this);
 
-            return listen.apply(this, params);
+            return listen.apply(this, params as Parameters<typeof listen>);
         };
-        const getAddress = async params => {
-            RestApi._instance = null; // It is a singleton
+        const getAddress = async (params: RestConfig) => {
+            singleton._instance = null;
             await new RestApi(params).addUrl("/test", () => null);
 
-            return servers.at(-1).address().address;
+            return getAddressInfo(servers.at(-1)).address;
         };
-        const {_instance: instance} = RestApi;
 
         try {
             expect(await getAddress({port: 18011})).to.be.oneOf(["127.0.0.1", "::1"]);
@@ -643,7 +688,7 @@ describe("Failures", () => {
             expect(await getAddress({port: 18015, host: "0.0.0.0"})).to.equal("0.0.0.0");
         } finally {
             net.Server.prototype.listen = listen;
-            RestApi._instance = instance;
+            singleton._instance = instance;
             for (const server of servers) {
                 server.close();
             }
@@ -651,12 +696,11 @@ describe("Failures", () => {
     });
 
     it("reportSyslog has no default template", async () => {
-        const ReportSyslog = require("../src/reports/reportSyslog").default;
         const server = dgram.createSocket("udp4");
-        const received = [];
+        const received: string[] = [];
 
         server.on("message", message => received.push(message.toString()));
-        await new Promise(resolve => server.bind(0, "127.0.0.1", resolve));
+        await new Promise<void>(resolve => server.bind(0, "127.0.0.1", resolve));
 
         const env = getEnv();
         const report = new ReportSyslog(
@@ -669,7 +713,7 @@ describe("Failures", () => {
             },
             env
         );
-        const getContent = message => ({message, data: [{matchedRule: {}, matchedMessage: {}}]});
+        const getContent = (message: string) => ({message, data: [{matchedRule: {}, matchedMessage: {}}]});
 
         env.pubSub.publish("software-update", getContent("new version"));
         await eventually(() => expect(received.length).to.equal(1), 3000);
@@ -682,15 +726,15 @@ describe("Failures", () => {
         env.pubSub.publish("software-update", getContent("new version"));
         await eventually(() => expect(env.errors).to.deep.equal(["Syslog: Error: wrong template"]), 3000);
 
-        report.client.close();
+        report.client?.close();
         server.close();
     }).timeout(asyncTimeout);
 
     it("a report fails asynchronously", async () => {
         const pubSub = new PubSub();
         const {log} = console;
-        const logged = [];
-        console.log = message => logged.push(message);
+        const logged: Error[] = [];
+        console.log = (message: Error) => logged.push(message);
 
         try {
             // Without handling the error, the process would be stopped

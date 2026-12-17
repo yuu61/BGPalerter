@@ -30,14 +30,13 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const readLastLines = require("read-last-lines");
-const moment = require("moment");
-const fs = require("node:fs");
-const eventually = require("./helpers/eventually");
-chai.use(chaiSubset);
-const {expect} = chai;
+import {expect} from "chai";
+import readLastLines from "read-last-lines";
+import moment from "moment";
+import fs from "node:fs";
+import eventually from "./helpers/eventually";
+import type Worker from "../src/worker";
+
 const volume = "volumetests/";
 
 globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
@@ -54,7 +53,7 @@ fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
 
 describe("Core functions", () => {
     describe("Configuration loader", () => {
-        const worker = require("../index");
+        const worker: Worker = require("../index");
         const {config} = worker;
 
         it("config structure", () => {
@@ -186,7 +185,7 @@ describe("Core functions", () => {
     });
 
     describe("Input loader", () => {
-        const worker = require("../index");
+        const worker: Worker = require("../index");
         const {input} = worker;
 
         it("loading prefixes", async () => {
@@ -321,7 +320,7 @@ describe("Core functions", () => {
     });
 
     describe("Logging", () => {
-        const worker = require("../index");
+        const worker: Worker = require("../index");
         const {config} = worker;
         const {logger} = worker;
 
@@ -352,7 +351,7 @@ describe("Core functions", () => {
         it("write pid file", async () => {
             expect(config.pidFile).to.equal("bgpalerter.pid");
 
-            const line = await readLastLines.read(config.pidFile, 1);
+            const line = await readLastLines.read(config.pidFile as string, 1);
             expect(Number.parseInt(line, 10)).to.equal(process.pid);
         });
     });

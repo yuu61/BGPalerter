@@ -30,11 +30,11 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const chaiSubset = require("chai-subset");
-chai.use(chaiSubset);
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import {collectAlerts, waitForAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
+
 const volume = "volumetests/";
 const asyncTimeout = 120000;
 globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
@@ -47,8 +47,7 @@ fs.copyFileSync("tests/neighbor_tests/config.test.yml", `${volume}config.test.ym
 fs.copyFileSync("tests/neighbor_tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
 fs.copyFileSync("tests/neighbor_tests/groups.test.yml", `${volume}groups.test.yml`);
 
-const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
-const worker = require("../../index");
+const worker: Worker = require("../../index");
 const {pubSub} = worker;
 
 describe("Alerting", () => {

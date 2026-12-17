@@ -30,32 +30,35 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-chai.use(chaiSubset);
-const {expect} = chai;
+import {expect} from "chai";
+import axios from "redaxios";
+import type Worker from "../src/worker";
+
 const volume = "volumetests/";
 const asyncTimeout = 20000;
+globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
-const Config = require("../../src/config/config").default;
+describe("Uptime Monitor", () => {
+    const worker: Worker = require("../index");
+    const {config} = worker;
 
-const ConfigTest = function () {
-    this.retrieve = () => {
-        const data = new Config().default;
+    it("uptime config", () => {
+        expect(config.processMonitors?.[0]).to.containSubset({
+            params: {
+                useStatusCodes: true
+            }
+        });
+    });
 
-        data.test = true;
+    it("API format and header", async () => {
+        const response = await axios<{warning: boolean}>({
+            method: "get",
+            responseType: "json",
+            url: "http://localhost:8011/status"
+        });
 
-        return data;
-    };
-
-    this.save = () => true;
-};
-
-describe("External Connector", () => {
-    it("load external connector", () => {
-        const Worker = require("../../src/worker").default;
-        const worker = new Worker({volume, configConnector: ConfigTest});
-        const {config} = worker;
-        expect(config.test).to.equal(true);
+        expect(response.status).to.equal(200);
+        expect(response.data.warning).to.equal(false);
     }).timeout(asyncTimeout);
 });

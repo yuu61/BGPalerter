@@ -30,36 +30,41 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const axios = require("redaxios");
-chai.use(chaiSubset);
-const {expect} = chai;
-const volume = "volumetests/";
-const asyncTimeout = 20000;
-globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
+import {expect} from "chai";
+import {Kafka} from "kafkajs";
+import type {KafkaMessage} from "kafkajs";
+import type Worker from "../../src/worker";
 
-describe("Uptime Monitor", () => {
-    const worker = require("../index");
-    const {config} = worker;
+const asyncTimeout = 60000;
+const kafka = new Kafka({
+    clientId: "bgpalerter",
+    brokers: ["localhost:9092"]
+});
 
-    it("uptime config", () => {
-        expect(config.processMonitors[0]).to.containSubset({
-            params: {
-                useStatusCodes: true
-            }
+globalThis.EXTERNAL_CONFIG_FILE = "tests/kafka_tests/config.kafka.test.yml";
+
+describe("Reports 1", () => {
+    const worker: Worker = require("../../index");
+    const {pubSub} = worker;
+
+    it("kafka", async () => {
+        const consumer = kafka.consumer({groupId: "bgpalerter"});
+        await consumer.connect();
+        await consumer.subscribe({topic: "bgpalerter", fromBeginning: true});
+        pubSub.publish("test-type", "visibility");
+
+        const message = await new Promise<KafkaMessage>((resolve, reject) => {
+            consumer
+                .run({
+                    eachMessage: received => {
+                        resolve(received.message);
+                        return Promise.resolve();
+                    }
+                })
+                .catch(reject);
         });
-    });
 
-    it("API format and header", async () => {
-        const response = await axios({
-            method: "get",
-            responseType: "json",
-            url: "http://localhost:8011/status"
-        });
-
-        expect(response.status).to.equal(200);
-        expect(response.data.warning).to.equal(false);
+        expect(JSON.parse(String(message.value))).to.contain.keys(["id", "message", "data"]);
+        await consumer.disconnect();
     }).timeout(asyncTimeout);
 });

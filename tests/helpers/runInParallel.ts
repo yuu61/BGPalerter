@@ -30,29 +30,24 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const originalFetch = globalThis.fetch;
-const downloads = {};
+import {spawn} from "node:child_process";
 
 /**
- * Downloads each URL only once. The tests generating a prefix list need always the same data, including a VRP list of more than 100 MB.
+ * Runs each test file in its own mocha process. Don't use "mocha --parallel" instead: if a worker crashes, it exits with 0.
  */
-globalThis.fetch = async (url, options) => {
-    downloads[url] ??= originalFetch(url, options).then(async response => ({
-        ok: response.ok,
-        status: response.status,
-        body: await response.arrayBuffer()
-    }));
+const run = (file: string) =>
+    new Promise<boolean>(resolve => {
+        const mocha = spawn("./node_modules/.bin/mocha", ["--exit", "--require", "./babel-register.js", file]);
+        const output: Buffer[] = [];
 
-    try {
-        const {ok, status, body} = await downloads[url];
+        mocha.stdout.on("data", data => output.push(data));
+        mocha.stderr.on("data", data => output.push(data));
+        mocha.on("close", code => {
+            console.log(`${file}\n${Buffer.concat(output)}`);
+            resolve(code === 0);
+        });
+    });
 
-        if (!ok) {
-            delete downloads[url];
-        }
-
-        return new Response(body, {status});
-    } catch (error) {
-        delete downloads[url]; // Allow retries
-        throw error;
-    }
-};
+Promise.all(process.argv.slice(2).map(run)).then(results =>
+    process.exit(results.length > 0 && results.every(passed => passed) ? 0 : 1)
+);

@@ -138,6 +138,7 @@ declare module "rpki-validator" {
         validate(prefix: string, origin: string | number, verbose: true): Promise<RpkiValidator.ValidationResult>;
         validate(prefix: string, origin: string | number, verbose: false): Promise<boolean | null>;
         preCache(everyMinutes?: number | null): Promise<boolean>;
+        destroy(): void;
         getAvailableConnectors(): Promise<string[]>;
         setConnector(name: string): void;
         setVRPs(vrps: RpkiValidator.Vrp[]): void;
@@ -174,4 +175,28 @@ declare module "syslog-client" {
         createClient: (target: string, options: syslog.ClientOptions) => syslog.Client;
     };
     export = syslog;
+}
+
+declare module "syslogd" {
+    namespace syslogd {
+        interface SyslogMessage {
+            facility: number;
+            severity: number;
+            tag: string;
+            time: Date;
+            hostname: string;
+            address: string;
+            family: string;
+            port: number;
+            size: number;
+            msg: string;
+        }
+
+        interface Server {
+            listen: (port: number, callback?: (error: Error | null) => void) => Server;
+        }
+    }
+
+    function syslogd(handler: (message: syslogd.SyslogMessage) => void): syslogd.Server;
+    export = syslogd;
 }

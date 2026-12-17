@@ -30,42 +30,23 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const {expect} = chai;
-const asyncTimeout = 60000;
-chai.use(chaiSubset);
+import {expect} from "chai";
+import Config from "../../src/config/config";
+import Worker from "../../src/worker";
 
-const {Kafka} = require("kafkajs");
-const kafka = new Kafka({
-    clientId: "bgpalerter",
-    brokers: ["localhost:9092"]
-});
+const volume = "volumetests/";
+const asyncTimeout = 20000;
 
-globalThis.EXTERNAL_CONFIG_FILE = "tests/kafka_tests/config.kafka.test.yml";
+class ConfigTest {
+    retrieve = () => ({...new Config().default, test: true});
 
-describe("Reports 1", () => {
-    const worker = require("../../index");
-    const {pubSub} = worker;
+    save = () => true;
+}
 
-    it("kafka", async () => {
-        const consumer = kafka.consumer({groupId: "bgpalerter"});
-        await consumer.connect();
-        await consumer.subscribe({topic: "bgpalerter", fromBeginning: true});
-        pubSub.publish("test-type", "visibility");
-
-        const message = await new Promise((resolve, reject) => {
-            consumer
-                .run({
-                    eachMessage: received => {
-                        resolve(received.message);
-                        return Promise.resolve();
-                    }
-                })
-                .catch(reject);
-        });
-
-        expect(JSON.parse(message.value)).to.contain.keys(["id", "message", "data"]);
-        await consumer.disconnect();
+describe("External Connector", () => {
+    it("load external connector", () => {
+        const worker = new Worker({volume, configConnector: ConfigTest});
+        const {config} = worker;
+        expect(config).to.have.property("test", true);
     }).timeout(asyncTimeout);
 });

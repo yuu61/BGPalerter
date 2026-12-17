@@ -30,21 +30,20 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const yaml = require("js-yaml");
-const chaiSubset = require("chai-subset");
-require("../helpers/cacheDownloads");
-const generatePrefixes = require("../../src/generatePrefixesList");
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import yaml from "js-yaml";
+import "../helpers/cacheDownloads";
+import generatePrefixes from "../../src/generatePrefixesList";
+import type {GeneratePrefixesParameters, PrefixList} from "../../src/types";
+
 const asyncTimeout = 120000;
-chai.use(chaiSubset);
 
 globalThis.EXTERNAL_CONFIG_FILE = "tests/generate_tests/config.test.yml";
 
-const readYaml = file => yaml.load(fs.readFileSync(file, "utf8"));
+const readYaml = (file: string) => yaml.load(fs.readFileSync(file, "utf8")) as PrefixList;
 
-const generate = async parameters => {
+const generate = async (parameters: GeneratePrefixesParameters) => {
     const asns = ["3333"];
     const prefixList = await generatePrefixes({
         asnList: asns,
@@ -60,7 +59,7 @@ const generate = async parameters => {
         ...parameters
     });
 
-    return yaml.load(yaml.dump(prefixList)); // As if it was saved and loaded again
+    return yaml.load(yaml.dump(prefixList)) as PrefixList; // As if it was saved and loaded again
 };
 
 describe("Prefix List", () => {

@@ -30,43 +30,46 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const Syslogd = require("syslogd");
-const os = require("node:os");
-const eventually = require("../helpers/eventually");
-const {expect} = chai;
-const asyncTimeout = 20000;
-chai.use(chaiSubset);
+import {expect} from "chai";
+import fs from "node:fs";
+import {collectAlerts, waitForAlerts} from "../helpers/alerts";
+import type Worker from "../../src/worker";
 
-globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-globalThis.EXTERNAL_CONFIG_FILE = "tests/reports_tests/config.reports.test.yml";
+const asyncTimeout = 200000;
 
-describe("Reports 1", () => {
-    const worker = require("../../index");
-    const {pubSub} = worker;
+const cacheFile = ".cache/seen-rpki-valid-announcements.json";
+if (fs.existsSync(cacheFile)) {
+    fs.unlinkSync(cacheFile);
+}
 
-    it("syslog", async () => {
-        const expectedData = [
-            "The prefix 165.254.225.0/24 (description 1) has been withdrawn.",
-            "The prefix 2001:db8:123::/48 (exact matching test) has been withdrawn.",
-            "The prefix 2a00:5884::/32 (alarig fix test) has been withdrawn."
-        ];
-        const received = [];
+globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.default.yml";
+const worker: Worker = require("../../index");
+const {pubSub} = worker;
 
-        await new Promise((resolve, reject) => {
-            Syslogd(info => received.push(info)).listen(1516, error => (error ? reject(error) : resolve()));
-        });
-        pubSub.publish("test-type", "visibility");
+describe("RPKI monitoring default", () => {
+    it("default connector", async () => {
+        const expectedData = {
+            "a103_21_244_0_24-13335-false": {
+                id: "a103_21_244_0_24-13335-false",
+                origin: "rpki-monitor",
+                affected: "103.21.244.0/24",
+                message:
+                    "The route 103.21.244.0/24 announced by AS13335 is not RPKI valid. Valid ROAs: 103.21.244.0/23|AS0|maxLength:23"
+            },
 
-        await eventually(() => {
-            const missing = expectedData.filter(i => !received.some(({msg}) => msg.startsWith(i)));
-            expect(missing).to.deep.equal([]);
-        });
+            "a8_8_8_8_22-2914-null": {
+                id: "a8_8_8_8_22-2914-null",
+                origin: "rpki-monitor",
+                affected: "8.8.8.8/22",
+                message: "The route 8.8.8.8/22 announced by AS2914 is not covered by a ROA"
+            }
+        };
 
-        for (const {hostname, address} of received) {
-            expect(hostname).to.equals(os.hostname());
-            expect(address).to.equals("127.0.0.1");
-        }
+        const alerts = collectAlerts(pubSub, "rpki");
+        pubSub.publish("test-type", "rpki");
+
+        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
+        expect(received).to.have.keys(Object.keys(expectedData));
+        expect(received).to.containSubset(expectedData);
     }).timeout(asyncTimeout);
 });

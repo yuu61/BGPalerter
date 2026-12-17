@@ -30,35 +30,39 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const chaiSubset = require("chai-subset");
-const fs = require("node:fs");
-const {expect} = chai;
-const asyncTimeout = 120000;
-chai.use(chaiSubset);
+import {setTimeout as sleep} from "node:timers/promises";
+import {expect} from "chai";
+import eventually from "./eventually";
+import type PubSub from "../../src/utils/pubSub";
+import type {AlertGroup} from "../../src/types";
 
-globalThis.EXTERNAL_CONFIG_FILE = "tests/rpki_tests/config.rpki.test.external.yml";
-fs.copyFileSync("tests/rpki_tests/vrp.missing.json", "tests/rpki_tests/vrp.json");
+const unexpectedAlertsWait = 1000; // Time to detect unexpected alerts: several test messages, fade-off checks, and RPKI validations
 
-const eventually = require("../helpers/eventually");
-const {collectAlerts} = require("../helpers/alerts");
-const worker = require("../../index");
-const {pubSub} = worker;
+/**
+ * Returns a list which is filled with the alerts published on the channel.
+ */
+const collectAlerts = (pubSub: PubSub, channel: string): AlertGroup[] => {
+    const alerts: AlertGroup[] = [];
+    pubSub.subscribe(channel, alert => alerts.push(JSON.parse(JSON.stringify(alert))));
 
-pubSub.publish("test-type", "rpki");
+    return alerts;
+};
 
-describe("RPKI monitoring external", () => {
-    it("missing roas", async () => {
-        const alerts = collectAlerts(pubSub, "roa");
+/**
+ * Waits for the alerts with the expected IDs, and returns all the received ones by ID.
+ */
+const waitForAlerts = async (alerts: AlertGroup[], expectedIds: string[], timeout?: number) => {
+    await eventually(() => expect(alerts.map(i => i.id)).to.include.members(expectedIds), timeout);
+    await sleep(unexpectedAlertsWait);
 
-        await eventually(() => {
-            const alert = alerts.find(i => i.id === "a82_112_100_0_24-2914-null"); // There are also other alerts
-            expect(alert).to.containSubset({
-                origin: "roa-monitor",
-                affected: "82.112.100.0/24",
-                message: "The route 82.112.100.0/24 announced by AS2914 is no longer covered by a ROA"
-            });
-            expect(alert).to.contain.keys(["latest", "earliest"]);
-        }, asyncTimeout - 10000);
-    }).timeout(asyncTimeout);
-});
+    const received = Object.fromEntries(alerts.map(alert => [alert.id, alert]));
+    expect(alerts.length, "some alerts are sent more than once").to.equal(Object.keys(received).length);
+
+    for (const alert of alerts) {
+        expect(alert).to.contain.keys(["latest", "earliest"]);
+    }
+
+    return received;
+};
+
+export {collectAlerts, waitForAlerts};

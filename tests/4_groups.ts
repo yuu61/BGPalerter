@@ -30,47 +30,44 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-const chai = require("chai");
-const fs = require("node:fs");
-const chaiSubset = require("chai-subset");
-chai.use(chaiSubset);
-const {expect} = chai;
+import {expect} from "chai";
+import fs from "node:fs";
+import eventually from "./helpers/eventually";
+import type Worker from "../src/worker";
+
 const volume = "volumetests/";
-const {collectAlerts, waitForAlerts} = require("../helpers/alerts");
-const asyncTimeout = 120000;
-globalThis.EXTERNAL_VERSION_FOR_TEST = "0.0.1";
-globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
+const asyncTimeout = 20000;
 
 // Prepare test environment
-fs.rmSync(volume, {recursive: true, force: true});
-fs.mkdirSync(volume, {recursive: true});
-fs.copyFileSync("tests/dump_tests/config.test.yml", `${volume}config.test.yml`);
-fs.copyFileSync("tests/dump_tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+if (!fs.existsSync(volume)) {
+    fs.mkdirSync(volume, {recursive: true});
+}
+fs.copyFileSync("tests/config.test.yml", `${volume}config.test.yml`);
+fs.copyFileSync("tests/prefixes.test.yml", `${volume}prefixes.test.yml`);
+fs.copyFileSync("tests/groups.test.yml", `${volume}groups.test.yml`);
 
-describe("Alerting", () => {
-    it("RIS dump test", async () => {
-        const worker = require("../../index");
-        const {pubSub} = worker;
+globalThis.EXTERNAL_DELAY_TEST = 200;
+globalThis.EXTERNAL_CONFIG_FILE = `${volume}config.test.yml`;
 
-        const expectedData = {
-            "3333-193.0.20.0/23": {
-                id: "3333-193.0.20.0/23",
-                truncated: false,
-                origin: "basic-hijack-detection",
-                affected: 1234,
-                message: "The prefix 193.0.20.0/23 (No description provided) is announced by AS3333 instead of AS1234",
-                data: [
-                    {
-                        affected: 1234
-                    }
-                ]
-            }
-        };
+const worker: Worker = require("../index");
 
-        const alerts = collectAlerts(pubSub, "hijack");
+describe("External groups file", () => {
+    it("load groups", () => {
+        const {config} = worker;
+        expect(config.groupsFile).to.equal("groups.test.yml");
+        expect(config.reports[0]?.params?.["userGroups"]).to.containSubset({
+            test: ["filename"]
+        });
+    }).timeout(asyncTimeout);
 
-        const received = await waitForAlerts(alerts, Object.keys(expectedData), asyncTimeout - 10000);
-        expect(received).to.have.keys(Object.keys(expectedData));
-        expect(received).to.containSubset(expectedData);
+    it("watch groups", () => {
+        fs.copyFileSync("tests/groups.test.after.yml", "volumetests/groups.test.yml");
+
+        return eventually(() => {
+            const {config} = worker;
+            expect(config.reports[0]?.params?.["userGroups"]).to.containSubset({
+                test: ["filename-after"]
+            });
+        });
     }).timeout(asyncTimeout);
 });
